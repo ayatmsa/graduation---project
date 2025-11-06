@@ -143,7 +143,7 @@
 							title : "تمت عمليه تسجيل الخروج بنجاح", 
 							text: "نراك قريبا", 
 							type: "success",
-							confirmButtonColor: '#304ffe',
+							confirmButtonColor: '#afdbf4',
 						});   
 					} else {    
 					} 
@@ -312,7 +312,7 @@
 							case "circle": 
 								options = {
 									chartArea:{left:0,top:0,width:'100%',height:'75%'},
-									colors: ["#304ffe", "#f60e0e","#ffa000"],
+									colors: ["#afdbf4", "#f60e0e","#ffa000"],
 									fontName: 'Poppins',
 									backgroundColor: themes,
 									legend:{
@@ -348,7 +348,7 @@
 											color: '#484848'
 										}
 									},
-									colors: ["#304ffe", "#f60e0e","#ffa000"],
+									colors: ["#afdbf4", "#f60e0e","#ffa000"],
 									fontName: 'Poppins',
 									backgroundColor: themes
 								}
@@ -357,7 +357,7 @@
 							case "column":
 								options = {
 									chartArea:{left:30,top:10,width:'100%',height:'80%'},
-									colors: ["#304ffe"],
+									colors: ["#afdbf4"],
 									fontName: 'Poppins',
 									backgroundColor: themes,
 									vAxis: {
@@ -381,7 +381,7 @@
 								options = {
 									chartArea:{left:30,top:10,width:'90%',height:'80%'},
 									curveType: 'function',
-									colors: ["#304ffe", "#f60e0e","#ffa000"],
+									colors: ["#afdbf4", "#f60e0e","#ffa000"],
 									fontName: 'Poppins',
 									backgroundColor: themes,
 									vAxis: {
@@ -457,7 +457,7 @@
 									legend:{
 										position: 'bottom'
 									},
-									colors: ["#304ffe", "#f60e0e","#ffa000"],
+									colors: ["#afdbf4", "#f60e0e","#ffa000"],
 									fontName: 'Poppins',
 									backgroundColor: themes
 								}
@@ -470,7 +470,7 @@
 									legend:{
 										position: 'bottom',
 									},
-									colors: ["#304ffe", "#f60e0e","#ffa000"],
+									colors: ["#afdbf4", "#f60e0e","#ffa000"],
 									fontName: 'Poppins',
 									backgroundColor: themes
 								}
@@ -479,7 +479,7 @@
 							case "column":
 								options = {
 									chartArea:{left:30,top:10,width:'100%',height:'80%'},
-									colors: ["#304ffe"],
+									colors: ["#afdbf4"],
 									fontName: 'Poppins',
 									backgroundColor: themes
 								}
@@ -489,7 +489,7 @@
 								options = {
 									chartArea:{left:30,top:10,width:'90%',height:'80%'},
 									curveType: 'function',
-									colors: ["#304ffe", "#f60e0e","#ffa000"],
+									colors: ["#afdbf4", "#f60e0e","#ffa000"],
 									fontName: 'Poppins',
 									backgroundColor: themes
 								}

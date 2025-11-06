@@ -15,7 +15,7 @@
 
     <style>
         :root{
-            --brand:#0c64ac;
+            --brand:#afdbf4;
             --card-bg:#fff;
             --muted:#6b7280;
         }

@@ -629,7 +629,7 @@ html[dir="rtl"] .mailbox-controls .inbox-text {
 }
 html[dir="rtl"] .mailbox-messages .unread > td:first-of-type {
   border-left-width: 0;
-  border-right: 5px solid #304ffe;
+  border-right: 5px solid #afdbf4;
 }
 /*---------------------------------------------------------------------*/
 /*-----------------------------------------------------------------------
