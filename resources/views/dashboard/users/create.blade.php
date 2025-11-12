@@ -13,7 +13,7 @@
         <div class="box-content card white">
             <h3 class="box-title">مستخدم جديد</h3>
             <div class="card-content">
-                <form method="POST" action="{{ route('users.store') }}">
+                <form method="POST" action="{{ route('users.store') }}" id="create-user-form">
                     @csrf
                     <div class="row">
                         <div class="col-md-6">
@@ -64,3 +64,24 @@
     </div>
 </div>
 @endsection
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('create-user-form');
+    form.addEventListener('submit', function(e){
+        e.preventDefault();
+        Swal.fire({
+            title: 'تأكيد الإضافة',
+            text: 'هل أنت متأكد من إضافة هذا المستخدم؟',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'نعم، أضف المستخدم',
+            cancelButtonText: 'إلغاء',
+            confirmButtonColor: '#28a745',
+            cancelButtonColor: '#aaa'
+        }).then(result => {
+            if (result.isConfirmed) form.submit();
+        });
+    });
+});
+</script>

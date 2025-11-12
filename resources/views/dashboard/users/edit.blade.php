@@ -13,7 +13,7 @@
         <div class="box-content card white">
             <h3 class="box-title">تعديل بيانات مستخدم</h3>
             <div class="card-content">
-                <form method="POST" action="{{ route('users.update', encrypt($user->id)) }}">
+                <form method="POST" action="{{ route('users.update', encrypt($user->id)) }}" id="edit-user-form">
                     @csrf
                     @method('PUT')
                     <div class="row">
@@ -65,3 +65,24 @@
     </div>
 </div>
 @endsection
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('edit-user-form');
+    form.addEventListener('submit', function(e){
+        e.preventDefault();
+        Swal.fire({
+            title: 'تأكيد التعديل',
+            text: 'هل تريد حفظ التعديلات على هذا المستخدم؟',
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonText: 'نعم، حفظ التعديلات',
+            cancelButtonText: 'إلغاء',
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#aaa'
+        }).then(result => {
+            if (result.isConfirmed) form.submit();
+        });
+    });
+});
+</script>

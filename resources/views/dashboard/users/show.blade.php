@@ -11,7 +11,9 @@
 <div class="col-xs-12">
     <div class="box-content card">
         <h4 class="box-title">بيانات مستخدم
-            <a class="pull-left text-white" href="{{ route('users.edit', encrypt($user->id)) }}">تعديل</a>
+            @can('user-edit')
+              <a class="pull-left text-white btn btn-info" href="{{ route('users.edit', encrypt($user->id)) }}">تعديل</a>
+            @endcan
         </h4>
         <div class="card-content">
             <div class="row">

@@ -8,12 +8,12 @@
         <div class="box-content bordered primary margin-bottom-20">
             <div class="profile-avatar text-center">
                 <img src="{{ $user->image_url ?? 'http://placehold.it/450x450' }}" alt="" style="width:230px;height:230px">
-                <form action="{{ route('users.uploadPersonImage') }}" method="POST" enctype="multipart/form-data">
+                <form action="{{ route('users.uploadPersonImage') }}" method="POST" enctype="multipart/form-data" id="upload-image-form">
                     @csrf
                     <div class="row"><br>
                         <div class="col-md-12">
                             <div class="form-group">
-                                <input type="file" id="personal_image" name="personal_image" class="form-control">
+                                <input type="file" id="personal_image" name="personal_image" class="form-control" accept="image/*">
                                 @error('personal_image')<span class="text-danger"><strong>{{ $message }}</strong></span>@enderror
                             </div>
                         </div>
@@ -58,3 +58,29 @@
     </div>
 </div>
 @endsection
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('upload-image-form');
+    form.addEventListener('submit', function(e){
+        e.preventDefault();
+        const fileInput = form.querySelector('#personal_image');
+        if (!fileInput.value) {
+            Swal.fire('تنبيه', 'الرجاء اختيار صورة أولاً.', 'info');
+            return;
+        }
+        Swal.fire({
+            title: 'تأكيد رفع الصورة',
+            text: 'هل تريد تحميل الصورة الشخصية الجديدة؟',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'نعم، تحميل',
+            cancelButtonText: 'إلغاء',
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#aaa'
+        }).then(result => {
+            if (result.isConfirmed) form.submit();
+        });
+    });
+});
+</script>
