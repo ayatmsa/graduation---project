@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashbored\DashboradController;
 use App\Http\Controllers\Dashbored\UserController;
 use App\Http\Controllers\Dashbored\RoleController;
+use App\Http\Controllers\Dashbored\SpecialtyController;
 
 Auth::routes();
 
@@ -43,4 +44,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/roles/{id}/edit',       [RoleController::class, 'edit'])->name('roles.edit');
     Route::put('/roles/{id}',            [RoleController::class, 'update'])->name('roles.update');
     Route::delete('/roles/{id}',         [RoleController::class, 'destroy'])->name('roles.destroy');
+
+    Route::get('/specialties',              [SpecialtyController::class, 'index'])->name('specialties.index');
+    Route::get('/specialties/create',       [SpecialtyController::class, 'create'])->name('specialties.create');
+    Route::post('/specialties',             [SpecialtyController::class, 'store'])->name('specialties.store');
+    Route::get('/specialties/{id}',         [SpecialtyController::class, 'show'])->name('specialties.show');
+    Route::get('/specialties/{id}/edit',    [SpecialtyController::class, 'edit'])->name('specialties.edit');
+    Route::put('/specialties/{id}',         [SpecialtyController::class, 'update'])->name('specialties.update');
+    Route::delete('/specialties/{id}',      [SpecialtyController::class, 'destroy'])->name('specialties.destroy');
+
+    Route::post('/specialties/{id}/toggle-status', [SpecialtyController::class, 'toggleStatus'])
+        ->name('specialties.toggleStatus');
+
+
 });

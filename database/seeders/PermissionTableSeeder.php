@@ -27,6 +27,12 @@ class PermissionTableSeeder extends Seeder
            'user-delete',//8
            'user-changestatus',//9
 
+               'specialty-list',
+    'specialty-create',
+    'specialty-edit',
+    'specialty-delete',
+    'specialty-changestatus',
+
           
 
          ];
