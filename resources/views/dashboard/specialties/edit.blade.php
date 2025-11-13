@@ -16,19 +16,28 @@
             <h3 class="box-title">تعديل تخصص</h3>
             <div class="card-content">
 
-                <form id="specialtyEditForm" method="POST" action="{{ route('specialties.update', encrypt($specialty->id)) }}">
+                <form id="specialtyEditForm"
+                      method="POST"
+                      action="{{ route('specialties.update', encrypt($specialty->id)) }}">
                     @csrf
                     @method('PUT')
 
                     <div class="form-group">
-                        <label>اسم التخصص</label>
-                        <input type="text" name="name" class="form-control" value="{{ old('name', $specialty->name) }}" placeholder="اسم التخصص">
+                        <label>اسم التخصص <span class="text-danger">*</span></label>
+                        <input type="text"
+                               name="name"
+                               class="form-control"
+                               value="{{ old('name', $specialty->name) }}"
+                               placeholder="اسم التخصص">
                         @error('name')<span class="text-danger">{{ $message }}</span>@enderror
                     </div>
 
                     <div class="form-group">
                         <label>الوصف (اختياري)</label>
-                        <textarea name="description" class="form-control" rows="3" placeholder="الوصف">{{ old('description', $specialty->description) }}</textarea>
+                        <textarea name="description"
+                                  class="form-control"
+                                  rows="3"
+                                  placeholder="الوصف">{{ old('description', $specialty->description) }}</textarea>
                         @error('description')<span class="text-danger">{{ $message }}</span>@enderror
                     </div>
 

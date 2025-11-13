@@ -11,17 +11,16 @@ class Specialty extends Model
 
     protected $fillable = [
         'name',
-        'description',
         'active',
+        'description',
     ];
 
     protected $casts = [
         'active' => 'boolean',
     ];
 
-    // لاحقاً:
     // public function doctors()
     // {
-    //     return $this->hasMany(DoctorProfile::class);
+    //     return $this->hasMany(Doctor::class);
     // }
 }

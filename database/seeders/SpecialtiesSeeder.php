@@ -2,62 +2,51 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Specialty;
+use Illuminate\Database\Seeder;
 
 class SpecialtiesSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $specialties = [
-            [
-                'name'        => 'زراعة الأسنان',
-                'description' => 'متخصص في زراعة الأسنان والتعويضات الثابتة والمتحركة.',
-                'active'      => true,
-            ],
-            [
-                'name'        => 'تقويم الأسنان',
-                'description' => 'علاج مشاكل إطباق الأسنان والفكين باستخدام التقويم المعدني أو الشفاف.',
-                'active'      => true,
-            ],
-            [
-                'name'        => 'علاج جذور الأسنان',
-                'description' => 'علاج التهابات العصب وتنظيف قنوات الجذور وحشوها.',
-                'active'      => true,
-            ],
-            [
-                'name'        => 'طب أسنان الأطفال',
-                'description' => 'رعاية أسنان الأطفال والوقاية من التسوس ومتابعة النمو.',
-                'active'      => true,
-            ],
-            [
-                'name'        => 'طب الفم واللثة',
-                'description' => 'تشخيص وعلاج أمراض اللثة والفم والتهابات الأنسجة الداعمة للأسنان.',
-                'active'      => true,
-            ],
-            [
-                'name'        => 'تجميل الأسنان',
-                'description' => 'تبييض الأسنان، الفينير، وعدة إجراءات لتحسين المظهر الجمالي.',
-                'active'      => true,
-            ],
-            [
-                'name'        => 'جراحة الفم والفكين',
-                'description' => 'إجراء العمليات الجراحية في الفم والوجه والفكين مثل خلع الأسنان المطمورة.',
-                'active'      => true,
-            ],
+            // Dental categories
+            ['name' => 'طب الأسنان العام', 'description' => 'General Dentistry'],
+            ['name' => 'تقويم الأسنان', 'description' => 'Orthodontics'],
+            ['name' => 'جراحة الفم والوجه والفكين', 'description' => 'Oral & Maxillofacial Surgery'],
+            ['name' => 'علاج العصب', 'description' => 'Endodontics'],
+            ['name' => 'طب أسنان الأطفال', 'description' => 'Pediatric Dentistry'],
+            ['name' => 'اللثة وزراعة الأسنان', 'description' => 'Periodontics & Implants'],
+            ['name' => 'تجميل الأسنان', 'description' => 'Cosmetic Dentistry'],
+            ['name' => 'تركيبات الأسنان', 'description' => 'Prosthodontics'],
+            ['name' => 'أشعة الأسنان', 'description' => 'Dental Radiology'],
+            ['name' => 'تنظيف وتبييض الأسنان', 'description' => 'Cleaning & Whitening'],
+
+            // General medicine (future modules)
+            ['name' => 'الطب العام', 'description' => 'General Medicine'],
+            ['name' => 'طب الأطفال', 'description' => 'Pediatrics'],
+            ['name' => 'النساء والولادة', 'description' => 'Gynecology & Obstetrics'],
+            ['name' => 'العيون', 'description' => 'Ophthalmology'],
+            ['name' => 'الجلدية', 'description' => 'Dermatology'],
+            ['name' => 'أمراض القلب', 'description' => 'Cardiology'],
+            ['name' => 'الباطنية', 'description' => 'Internal Medicine'],
+            ['name' => 'الأنف والأذن والحنجرة', 'description' => 'ENT'],
+            ['name' => 'العظام', 'description' => 'Orthopedics'],
+            ['name' => 'الأعصاب', 'description' => 'Neurology'],
+            ['name' => 'الجهاز الهضمي', 'description' => 'Gastroenterology'],
+            ['name' => 'المسالك البولية', 'description' => 'Urology'],
+            ['name' => 'الغدد الصماء', 'description' => 'Endocrinology'],
+            ['name' => 'التخدير', 'description' => 'Anesthesiology'],
+            ['name' => 'أمراض الدم', 'description' => 'Hematology'],
+            ['name' => 'الصحة النفسية', 'description' => 'Psychiatry'],
         ];
 
-        foreach ($specialties as $item) {
-            Specialty::updateOrCreate(
-                ['name' => $item['name']],
-                [
-                    'description' => $item['description'],
-                    'active'      => $item['active'],
-                ]
-            );
+        foreach ($specialties as $spec) {
+            Specialty::create([
+                'name'        => $spec['name'],
+                'description' => $spec['description'],
+                'active'      => 1,
+            ]);
         }
     }
 }

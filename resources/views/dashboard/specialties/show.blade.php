@@ -1,4 +1,3 @@
-
 @extends('layouts.dashboard_app')
 @section('title','عرض التخصص')
 
@@ -58,7 +57,9 @@
                     <div class="col-md-12" style="margin-top:15px;">
                         <div class="row">
                             <div class="col-xs-4"><strong>تاريخ الإنشاء:</strong></div>
-                            <div class="col-xs-8">{{ $specialty->created_at?->format('Y-m-d H:i') }}</div>
+                            <div class="col-xs-8">
+                                {{ $specialty->created_at?->format('Y-m-d H:i') }}
+                            </div>
                         </div>
                     </div>
 
@@ -66,7 +67,9 @@
                     <div class="col-md-12" style="margin-top:5px;">
                         <div class="row">
                             <div class="col-xs-4"><strong>آخر تحديث:</strong></div>
-                            <div class="col-xs-8">{{ $specialty->updated_at->format('Y-m-d H:i') }}</div>
+                            <div class="col-xs-8">
+                                {{ $specialty->updated_at->format('Y-m-d H:i') }}
+                            </div>
                         </div>
                     </div>
                     @endif

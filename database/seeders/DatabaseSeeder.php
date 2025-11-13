@@ -2,8 +2,9 @@
 
 namespace Database\Seeders;
 
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -12,12 +13,22 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // 1) صلاحيات
+        $this->call([
+            PermissionTableSeeder::class,
+            RoleSeeder::class,
+            SpecialtiesSeeder::class,       ]);
 
-        $this->call(PermissionTableSeeder::class);
-        $this->call(CreateAdminUserSeeder::class);
-                $this->call(SpecialtiesSeeder::class);
+        // 2) (اختياري) إنشاء أول مستخدم سوبر أدمن
+        if (! User::where('email', 'admin@clinic.test')->exists()) {
+            $user = User::create([
+                'username' => 'superadmin',
+                'email'    => 'admin@clinic.test',
+                'password' => Hash::make('password123'),
+                'active'   => 1,
+            ]);
 
-
-       
+            $user->assignRole('super_admin');
+        }
     }
 }

@@ -9,9 +9,9 @@ return new class extends Migration {
     {
         Schema::create('specialties', function (Blueprint $table) {
             $table->increments('id');
-            $table->string('name')->unique();      // اسم التخصص
-            $table->text('description')->nullable(); // وصف اختياري
-            $table->boolean('active')->default(1); // مفعل / معطل
+            $table->string('name', 120)->unique();
+            $table->boolean('active')->default(1);
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }

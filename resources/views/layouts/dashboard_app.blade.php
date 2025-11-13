@@ -45,28 +45,48 @@
             </div>
         </div>
     </header>
+<div class="content">
+    <div class="navigation">
+        <ul class="menu js__accordion">
 
-    <div class="content">
-        <div class="navigation">
-            <ul class="menu js__accordion">
-                <li class="{{ Request::is('home') ? 'current' : '' }}">
-                    <a class="waves-effect" href="{{ route('home') }}"><i class="menu-icon fa fa-home"></i><span>الرئيسية</span></a>
-                </li>
+            {{-- الرئيسية --}}
+            <li class="{{ Request::is('home') ? 'current' : '' }}">
+                <a class="waves-effect" href="{{ route('home') }}">
+                    <i class="menu-icon fa fa-home"></i><span>الرئيسية</span>
+                </a>
+            </li>
 
-                @canany(['user-list','user-create','user-edit','user-delete','user-changestatus'])
-                <li class="{{ Request::is('users*') ? 'current' : '' }}">
-                    <a class="waves-effect" href="{{ route('users.index') }}"><i class="menu-icon fa fa-users"></i><span>إدارة المستخدمين</span></a>
-                </li>
-                @endcanany
+            {{-- إدارة المستخدمين --}}
+            @canany(['user-list','user-create','user-edit','user-delete','user-changestatus'])
+            <li class="{{ Request::is('users*') ? 'current' : '' }}">
+                <a class="waves-effect" href="{{ route('users.index') }}">
+                    <i class="menu-icon fa fa-users"></i><span>إدارة المستخدمين</span>
+                </a>
+            </li>
+            @endcanany
 
-                @canany(['role-list','role-create','role-edit','role-delete'])
-                <li class="{{ Request::is('roles*') ? 'current' : '' }}">
-                    <a class="waves-effect" href="{{ route('roles.index') }}"><i class="menu-icon fa fa-key"></i><span>إدارة الصلاحيات</span></a>
-                </li>
-                @endcanany
-            </ul>
-        </div>
+            {{-- إدارة الصلاحيات --}}
+            @canany(['role-list','role-create','role-edit','role-delete'])
+            <li class="{{ Request::is('roles*') ? 'current' : '' }}">
+                <a class="waves-effect" href="{{ route('roles.index') }}">
+                    <i class="menu-icon fa fa-key"></i><span>إدارة الصلاحيات</span>
+                </a>
+            </li>
+            @endcanany
+
+            {{-- إدارة التخصصات الطبية --}}
+            @canany(['specialty-list','specialty-create','specialty-edit','specialty-delete','specialty-changestatus'])
+            <li class="{{ Request::is('specialties*') ? 'current' : '' }}">
+                <a class="waves-effect" href="{{ route('specialties.index') }}">
+                    <i class="menu-icon fa fa-stethoscope"></i><span>التخصصات الطبية</span>
+                </a>
+            </li>
+            @endcanany
+
+        </ul>
     </div>
+</div>
+
 </div>
 
 <div class="fixed-navbar">

@@ -78,12 +78,22 @@
                             </td>
                             <td>
                                 <div class="action-group">
-                                    <a href="{{ route('specialties.show', encrypt($specialty->id)) }}" class="btn btn-info btn-sm action-btn">عرض</a>
+                                    <a href="{{ route('specialties.show', encrypt($specialty->id)) }}"
+                                       class="btn btn-info btn-sm action-btn">
+                                        عرض
+                                    </a>
+
                                     @can('specialty-edit')
-                                        <a href="{{ route('specialties.edit', encrypt($specialty->id)) }}" class="btn btn-primary btn-sm action-btn">تعديل</a>
+                                        <a href="{{ route('specialties.edit', encrypt($specialty->id)) }}"
+                                           class="btn btn-primary btn-sm action-btn">
+                                            تعديل
+                                        </a>
                                     @endcan
+
                                     @can('specialty-changestatus')
-                                        <form action="{{ route('specialties.toggleStatus', encrypt($specialty->id)) }}" method="POST" class="d-inline toggle-status-form">
+                                        <form action="{{ route('specialties.toggleStatus', encrypt($specialty->id)) }}"
+                                              method="POST"
+                                              class="d-inline toggle-status-form">
                                             @csrf
                                             <button type="button"
                                                     class="btn btn-{{ $specialty->active ? 'warning' : 'success' }} btn-sm action-btn toggle-status-btn"
@@ -93,8 +103,11 @@
                                             </button>
                                         </form>
                                     @endcan
+
                                     @can('specialty-delete')
-                                        <form action="{{ route('specialties.destroy', encrypt($specialty->id)) }}" method="POST" class="d-inline delete-form">
+                                        <form action="{{ route('specialties.destroy', encrypt($specialty->id)) }}"
+                                              method="POST"
+                                              class="d-inline delete-form">
                                             @csrf
                                             @method('DELETE')
                                             <button type="button"
@@ -115,7 +128,10 @@
                     </tbody>
                 </table>
 
-                {!! $specialties->links() !!}
+                <div class="text-center">
+    {!! $specialties->appends(request()->query())->links('dashboard.partials.pagination') !!}
+</div>
+
             </div>
         </div>
     </div>

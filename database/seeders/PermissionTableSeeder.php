@@ -2,10 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 class PermissionTableSeeder extends Seeder
 {
@@ -14,40 +12,77 @@ class PermissionTableSeeder extends Seeder
      */
     public function run(): void
     {
-       
         $permissions = [
-            'role-list',//1
-           'role-create',//2
-           'role-edit',//3
-           'role-delete',//4
 
-           'user-list',//5
-           'user-create',//6
-           'user-edit',//7
-           'user-delete',//8
-           'user-changestatus',//9
+            // ===== Roles Management =====
+            'role-list',
+            'role-create',
+            'role-edit',
+            'role-delete',
 
-               'specialty-list',
-    'specialty-create',
-    'specialty-edit',
-    'specialty-delete',
-    'specialty-changestatus',
+            // ===== Users Management =====
+            'user-list',
+            'user-create',
+            'user-edit',
+            'user-delete',
+            'user-changestatus',
 
-          
+            // ===== Specialties (تخصصات الأطباء) =====
+            'specialty-list',
+            'specialty-create',
+            'specialty-edit',
+            'specialty-delete',
+            'specialty-changestatus',
 
-         ];
-      
-         foreach ($permissions  as $index => $permission) {
-              Permission::create(['id'=> $index+1  ,'name' => $permission]);
+            // ===== Doctors (لما تجهزي موديول الأطباء) =====
+            'doctor-list',
+            'doctor-create',
+            'doctor-edit',
+            'doctor-delete',
+            'doctor-schedule-manage',
 
-              
-            }
+            // ===== Patients (لما يضاف المرضى) =====
+            'patient-list',
+            'patient-create',
+            'patient-edit',
+            'patient-delete',
+            'patient-files-upload',
 
+            // ===== Appointments (المواعيد) =====
+            'appointment-list',
+            'appointment-create',
+            'appointment-edit',
+            'appointment-cancel',
 
+            // ===== Services (الخدمات والعلاجات) =====
+            'service-list',
+            'service-create',
+            'service-edit',
+            'service-delete',
 
-  
+            // ===== Medical Records (السجلات الطبية) =====
+            'medical-record-list',
+            'medical-record-create',
+            'medical-record-edit',
 
-    
+            // ===== Dental Chart (مخطط الأسنان) =====
+            'dental-chart-view',
+            'dental-chart-update',
 
-}
+            // ===== Dashboard & Reports =====
+            'dashboard-view',
+            'report-view',
+
+            // ===== Contact & Notifications =====
+            'contact-message-list',   // عرض رسائل "اتصل بنا"
+            'notification-send',      // إرسال SMS / Email
+        ];
+
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate([
+                'name'       => $permission,
+                'guard_name' => 'web',
+            ]);
+        }
+    }
 }

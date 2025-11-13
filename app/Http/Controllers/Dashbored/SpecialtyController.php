@@ -15,18 +15,18 @@ class SpecialtyController extends Controller
     {
         $this->middleware('permission:specialty-list', ['only' => ['index','show']]);
         $this->middleware('permission:specialty-create', ['only' => ['create','store']]);
-        $this->middleware('permission:specialty-edit', ['only' => ['edit','update']]);
+        $this->middleware('permission:specialty-edit', ['only' => ['edit','update','toggleStatus']]);
         $this->middleware('permission:specialty-delete', ['only' => ['destroy']]);
-        $this->middleware('permission:specialty-changestatus', ['only' => ['toggleStatus']]);
     }
 
     public function index(Request $request)
     {
-        ActivityLogger::activity('عرض صفحة كافة التخصصات');
-        $specialties = Specialty::orderBy('id', 'DESC')->paginate(10);
+        ActivityLogger::activity('عرض قائمة التخصصات');
+
+        $specialties = Specialty::orderBy('id','DESC')->paginate(10);
 
         return view('dashboard.specialties.index', compact('specialties'))
-            ->with('i', ($request->input('page', 1) - 1) * 10);
+            ->with('i', ($request->input('page',1)-1)*10);
     }
 
     public function create()
@@ -37,113 +37,120 @@ class SpecialtyController extends Controller
     public function store(Request $request)
     {
         $messages = [
-            'name.required' => 'الرجاء إدخال اسم التخصص',
-            'name.unique'   => 'اسم التخصص مستخدم مسبقاً',
+            'name.required' => 'الرجاء ادخال اسم التخصص',
+            'name.unique'   => 'اسم التخصص موجود مسبقًا',
         ];
 
-        $validated = $request->validate([
-            'name'        => ['required','string','max:255','unique:specialties,name'],
-            'description' => ['nullable','string'],
+        $this->validate($request, [
+            'name'  => ['required','string','max:120','unique:specialties,name'],
+            'notes' => ['nullable','string'],
         ], $messages);
 
         try {
-            DB::transaction(function () use ($validated) {
+            DB::transaction(function () use ($request) {
                 Specialty::create([
-                    'name'        => $validated['name'],
-                    'description' => $validated['description'] ?? null,
-                    'active'      => 1,
+                    'name'  => $request->name,
+                    'notes' => $request->notes,
+                    'active'=> 1,
                 ]);
             });
 
-            Alert::success('تمت إضافة التخصص بنجاح');
-            ActivityLogger::activity($validated['name'].': إضافة تخصص جديد');
+            Alert::success('تم إضافة تخصص بنجاح');
+            ActivityLogger::activity('إضافة تخصص جديد');
 
             return redirect()->route('specialties.index');
         } catch (\Exception $e) {
-            Alert::warning('حدث خطأ أثناء إضافة التخصص');
+            Alert::warning($e->getMessage());
             return back()->withInput();
         }
     }
 
     public function show($id)
     {
-        $specialty = Specialty::findOrFail(decrypt($id));
+        $spec_id = decrypt($id);
+        $specialty = Specialty::findOrFail($spec_id);
+
         return view('dashboard.specialties.show', compact('specialty'));
     }
 
     public function edit($id)
     {
-        $specialty = Specialty::findOrFail(decrypt($id));
+        $spec_id = decrypt($id);
+        $specialty = Specialty::findOrFail($spec_id);
+
         return view('dashboard.specialties.edit', compact('specialty'));
     }
 
     public function update(Request $request, $id)
     {
-        $specialtyId = decrypt($id);
+        $spec_id = decrypt($id);
 
         $messages = [
-            'name.required' => 'الرجاء إدخال اسم التخصص',
-            'name.unique'   => 'اسم التخصص مستخدم مسبقاً',
+            'name.required' => 'الرجاء ادخال اسم التخصص',
+            'name.unique'   => 'اسم التخصص موجود مسبقًا',
         ];
 
-        $validated = $request->validate([
-            'name'        => ['required','string','max:255','unique:specialties,name,'.$specialtyId],
-            'description' => ['nullable','string'],
+        $this->validate($request, [
+            'name'  => ['required','string','max:120','unique:specialties,name,'.$spec_id],
+            'notes' => ['nullable','string'],
         ], $messages);
 
         try {
-            DB::transaction(function () use ($validated, $specialtyId) {
-                $specialty = Specialty::findOrFail($specialtyId);
-                $specialty->update([
-                    'name'        => $validated['name'],
-                    'description' => $validated['description'] ?? null,
-                ]);
+            DB::transaction(function () use ($request, $spec_id) {
+                $specialty = Specialty::findOrFail($spec_id);
+                $specialty->name  = $request->name;
+                $specialty->notes = $request->notes;
+                $specialty->save();
             });
 
             Alert::success('تم تعديل التخصص بنجاح');
-            ActivityLogger::activity($specialtyId.': تعديل تخصص');
+            ActivityLogger::activity("$spec_id : تعديل تخصص");
 
             return redirect()->route('specialties.index');
+
         } catch (\Exception $e) {
-            Alert::warning('حدث خطأ أثناء تعديل التخصص');
+            Alert::warning($e->getMessage());
             return back()->withInput();
         }
     }
 
     public function destroy($id)
     {
-        $specialtyId = decrypt($id);
+        $spec_id = decrypt($id);
 
         try {
-            DB::transaction(function () use ($specialtyId) {
-                Specialty::where('id', $specialtyId)->delete();
+            DB::transaction(function () use ($spec_id) {
+                Specialty::findOrFail($spec_id)->delete();
             });
 
             Alert::success('تم حذف التخصص بنجاح');
-            ActivityLogger::activity($specialtyId.': حذف تخصص');
+            ActivityLogger::activity("$spec_id : حذف تخصص");
 
             return redirect()->route('specialties.index');
         } catch (\Exception $e) {
-            Alert::warning('لا يمكن حذف هذا التخصص حالياً');
+            Alert::warning($e->getMessage());
             return back();
         }
     }
 
     public function toggleStatus($id)
     {
-        $specialtyId = decrypt($id);
+        $spec_id = decrypt($id);
 
         try {
-            $specialty = Specialty::findOrFail($specialtyId);
-            $specialty->active = ! $specialty->active;
-            $specialty->save();
+            DB::transaction(function () use ($spec_id) {
+                $spec = Specialty::findOrFail($spec_id);
+                $spec->active = ! $spec->active;
+                $spec->save();
+            });
 
-            Alert::success('تم تحديث حالة التخصص');
-            ActivityLogger::activity($specialtyId.': تغيير حالة تخصص إلى '.($specialty->active ? 'مفعل' : 'معطل'));
+            Alert::success('تم تغيير حالة التخصص');
+            ActivityLogger::activity("$spec_id : تغيير حالة تخصص");
 
             return redirect()->route('specialties.index');
+
         } catch (\Exception $e) {
-            Alert::warning('حدث خطأ أثناء تغيير حالة التخصص');
+            Alert::warning($e->getMessage());
             return back();
         }
     }

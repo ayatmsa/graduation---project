@@ -20,14 +20,21 @@
                     @csrf
 
                     <div class="form-group">
-                        <label>اسم التخصص</label>
-                        <input type="text" name="name" class="form-control" placeholder="اكتب اسم التخصص" value="{{ old('name') }}">
+                        <label>اسم التخصص <span class="text-danger">*</span></label>
+                        <input type="text"
+                               name="name"
+                               class="form-control"
+                               placeholder="اكتب اسم التخصص"
+                               value="{{ old('name') }}">
                         @error('name')<span class="text-danger">{{ $message }}</span>@enderror
                     </div>
 
                     <div class="form-group">
                         <label>الوصف (اختياري)</label>
-                        <textarea name="description" class="form-control" rows="3" placeholder="أدخل وصفًا مختصرًا">{{ old('description') }}</textarea>
+                        <textarea name="description"
+                                  class="form-control"
+                                  rows="3"
+                                  placeholder="أدخل وصفًا مختصرًا">{{ old('description') }}</textarea>
                         @error('description')<span class="text-danger">{{ $message }}</span>@enderror
                     </div>
 

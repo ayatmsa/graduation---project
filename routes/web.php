@@ -45,7 +45,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/roles/{id}',            [RoleController::class, 'update'])->name('roles.update');
     Route::delete('/roles/{id}',         [RoleController::class, 'destroy'])->name('roles.destroy');
 
-    Route::get('/specialties',              [SpecialtyController::class, 'index'])->name('specialties.index');
+       Route::get('/specialties',              [SpecialtyController::class, 'index'])->name('specialties.index');
     Route::get('/specialties/create',       [SpecialtyController::class, 'create'])->name('specialties.create');
     Route::post('/specialties',             [SpecialtyController::class, 'store'])->name('specialties.store');
     Route::get('/specialties/{id}',         [SpecialtyController::class, 'show'])->name('specialties.show');
@@ -53,8 +53,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/specialties/{id}',         [SpecialtyController::class, 'update'])->name('specialties.update');
     Route::delete('/specialties/{id}',      [SpecialtyController::class, 'destroy'])->name('specialties.destroy');
 
-    Route::post('/specialties/{id}/toggle-status', [SpecialtyController::class, 'toggleStatus'])
-        ->name('specialties.toggleStatus');
+    Route::post('/specialties/{id}/toggle-status', 
+        [SpecialtyController::class, 'toggleStatus']
+    )->name('specialties.toggleStatus');
 
 
 });
