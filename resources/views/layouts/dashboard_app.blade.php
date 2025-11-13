@@ -83,6 +83,15 @@
             </li>
             @endcanany
 
+            @canany(['doctor-list','doctor-create','doctor-edit','doctor-delete','doctor-changestatus'])
+<li class="{{ Request::is('doctors*') ? 'current' : '' }}">
+    <a class="waves-effect" href="{{ route('doctors.index') }}">
+        <i class="menu-icon fa fa-user-md"></i><span>إدارة الأطباء</span>
+    </a>
+</li>
+@endcanany
+
+
         </ul>
     </div>
 </div>

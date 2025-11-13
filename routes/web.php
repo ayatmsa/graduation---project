@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashbored\DashboradController;
+use App\Http\Controllers\Dashbored\DoctorController;
 use App\Http\Controllers\Dashbored\UserController;
 use App\Http\Controllers\Dashbored\RoleController;
 use App\Http\Controllers\Dashbored\SpecialtyController;
@@ -56,6 +57,19 @@ Route::middleware('auth')->group(function () {
     Route::post('/specialties/{id}/toggle-status', 
         [SpecialtyController::class, 'toggleStatus']
     )->name('specialties.toggleStatus');
+
+
+        // Doctors
+    Route::get('/doctors',              [DoctorController::class, 'index'])->name('doctors.index');
+    Route::get('/doctors/create',       [DoctorController::class, 'create'])->name('doctors.create');
+    Route::post('/doctors',             [DoctorController::class, 'store'])->name('doctors.store');
+    Route::get('/doctors/{id}',         [DoctorController::class, 'show'])->name('doctors.show');
+    Route::get('/doctors/{id}/edit',    [DoctorController::class, 'edit'])->name('doctors.edit');
+    Route::put('/doctors/{id}',         [DoctorController::class, 'update'])->name('doctors.update');
+    Route::delete('/doctors/{id}',      [DoctorController::class, 'destroy'])->name('doctors.destroy');
+
+    Route::post('/doctors/{id}/toggle-status', [DoctorController::class, 'toggleStatus'])
+        ->name('doctors.toggleStatus');
 
 
 });

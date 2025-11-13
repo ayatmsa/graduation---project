@@ -31,4 +31,9 @@ class User extends Authenticatable
     {
         return $this->image ? \Storage::disk('public')->url($this->image) : null;
     }
+    public function doctor()
+{
+    return $this->hasOne(\App\Models\Doctor::class, 'user_id');
+}
+
 }
