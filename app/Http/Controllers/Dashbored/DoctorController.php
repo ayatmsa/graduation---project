@@ -212,30 +212,37 @@ class DoctorController extends Controller
      * حذف الطبيب + إزالة role doctor من اليوزر المرتبط
      */
     public function destroy($id)
-    {
-        $doctor_id = decrypt($id);
+{
+    $doctor_id = decrypt($id);
 
-        try {
-            DB::transaction(function () use ($doctor_id) {
-                $doctor = Doctor::with('user')->findOrFail($doctor_id);
-                $user   = $doctor->user;
+    try {
+        DB::transaction(function () use ($doctor_id) {
+            // نجيب الدكتور مع اليوزر المرتبط به
+            $doctor = Doctor::with('user')->findOrFail($doctor_id);
+            $user   = $doctor->user;
 
-                $doctor->delete();
+            // 1) نحذف الطبيب أولاً (عشان الـ FK user_id لو فيه)
+            $doctor->delete();
 
-                if ($user && $user->hasRole('doctor')) {
-                    $user->removeRole('doctor');
-                }
-            });
+            // 2) لو فيه يوزر مرتبط به الطبيب → نحذفه هو وصلاحياته
+            if ($user) {
+                // نمسح كل الأدوار (roles) اللي عنده
+                $user->syncRoles([]);
+                // نحذف اليوزر نهائياً
+                $user->delete();
+            }
+        });
 
-            Alert::success('تم حذف الطبيب وتحديث صلاحيات الحساب المرتبط به');
-            ActivityLogger::activity($doctor_id . ': حذف طبيب وإزالة صلاحية doctor من الحساب');
-            return redirect()->route('doctors.index');
-        } catch (\Exception $e) {
-            Alert::warning($e->getMessage());
-            ActivityLogger::activity($doctor_id . ': فشل حذف طبيب');
-            return back();
-        }
+        Alert::success('تم حذف الطبيب وحسابه المرتبط به بنجاح');
+        ActivityLogger::activity($doctor_id . ': حذف طبيب وحساب مستخدم مرتبط به');
+        return redirect()->route('doctors.index');
+
+    } catch (\Exception $e) {
+        Alert::warning($e->getMessage());
+        ActivityLogger::activity($doctor_id . ': فشل حذف طبيب وحساب مستخدم');
+        return back();
     }
+}
 
     /**
      * تفعيل / تعطيل الطبيب + عكس الحالة على اليوزر
