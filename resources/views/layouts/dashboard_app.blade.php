@@ -91,6 +91,20 @@
 </li>
 @endcanany
 
+@canany(['patient-list','patient-create','patient-edit','patient-delete','patient-changestatus'])
+<li class="{{ Request::is('patients*') ? 'current' : '' }}">
+    <a class="waves-effect" href="{{ route('patients.index') }}">
+        <i class="menu-icon fa fa-user"></i><span>إدارة المرضى</span>
+    </a>
+</li>
+@endcanany
+@canany(['appointment-list','appointment-create','appointment-edit','appointment-delete'])
+<li class="{{ Request::is('appointments*') || Request::is('appointments/manage') ? 'current' : '' }}">
+    <a class="waves-effect" href="{{ route('appointments.manageByPatient') }}">
+        <i class="menu-icon fa fa-calendar"></i><span>إدارة المواعيد</span>
+    </a>
+</li>
+@endcanany
 
         </ul>
     </div>

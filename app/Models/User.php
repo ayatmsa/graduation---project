@@ -36,4 +36,9 @@ class User extends Authenticatable
     return $this->hasOne(\App\Models\Doctor::class, 'user_id');
 }
 
+public function appointmentsCreated()
+{
+    return $this->hasMany(\App\Models\Appointment::class, 'created_by');
+}
+
 }

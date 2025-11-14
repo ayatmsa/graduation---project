@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Patient extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'full_name',
+        'gender',
+        'birth_date',
+        'phone',
+        'email',
+        'medical_history',
+        'current_medications',
+        'allergies',
+        'general_notes',
+        'active',
+    ];
+
+    protected $casts = [
+        'birth_date' => 'date',
+        'active'     => 'boolean',
+    ];
+
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
+    // علاقات مستقبلية:
+    // appointments, visits, dentalCharts, medicalRecords ...
+}

@@ -2,8 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Dashbored\AppointmentController;
 use App\Http\Controllers\Dashbored\DashboradController;
 use App\Http\Controllers\Dashbored\DoctorController;
+use App\Http\Controllers\Dashbored\PatientController;
 use App\Http\Controllers\Dashbored\UserController;
 use App\Http\Controllers\Dashbored\RoleController;
 use App\Http\Controllers\Dashbored\SpecialtyController;
@@ -71,5 +73,36 @@ Route::middleware('auth')->group(function () {
     Route::post('/doctors/{id}/toggle-status', [DoctorController::class, 'toggleStatus'])
         ->name('doctors.toggleStatus');
 
+
+        // Patients
+Route::get('/patients',                 [PatientController::class, 'index'])->name('patients.index');
+Route::get('/patients/create',          [PatientController::class, 'create'])->name('patients.create');
+Route::post('/patients',                [PatientController::class, 'store'])->name('patients.store');
+Route::get('/patients/{id}',            [PatientController::class, 'show'])->name('patients.show');
+Route::get('/patients/{id}/edit',       [PatientController::class, 'edit'])->name('patients.edit');
+Route::put('/patients/{id}',            [PatientController::class, 'update'])->name('patients.update');
+Route::delete('/patients/{id}',         [PatientController::class, 'destroy'])->name('patients.destroy');
+Route::post('/patients/{id}/toggle-status', [PatientController::class, 'toggleStatus'])->name('patients.toggleStatus');
+
+
+
+
+// إدارة المواعيد حسب المريض (بحث + إضافة + عرض مواعيد)
+Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatient'])
+    ->name('appointments.manageByPatient');
+
+// إضافة موعد لمريض معيّن من نفس الشاشة
+Route::post('/appointments/manage/{patient}', [AppointmentController::class, 'storeForPatient'])
+    ->name('appointments.storeForPatient');
+
+// قائمة عامة للمواعيد
+Route::get('/appointments',        [AppointmentController::class, 'index'])->name('appointments.index');
+
+// تعديل / عرض / حذف / إلغاء
+Route::get('/appointments/{id}',          [AppointmentController::class, 'show'])->name('appointments.show');
+Route::get('/appointments/{id}/edit',     [AppointmentController::class, 'edit'])->name('appointments.edit');
+Route::put('/appointments/{id}',          [AppointmentController::class, 'update'])->name('appointments.update');
+Route::delete('/appointments/{id}',       [AppointmentController::class, 'destroy'])->name('appointments.destroy');
+Route::post('/appointments/{id}/cancel',  [AppointmentController::class, 'cancel'])->name('appointments.cancel');
 
 });

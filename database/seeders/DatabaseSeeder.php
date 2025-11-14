@@ -15,20 +15,23 @@ class DatabaseSeeder extends Seeder
     {
         // 1) صلاحيات
         $this->call([
-            PermissionTableSeeder::class,
-            RoleSeeder::class,
-            SpecialtiesSeeder::class,       ]);
-
-        // 2) (اختياري) إنشاء أول مستخدم سوبر أدمن
-        if (! User::where('email', 'admin@clinic.test')->exists()) {
-            $user = User::create([
-                'username' => 'superadmin',
-                'email'    => 'admin@clinic.test',
-                'password' => Hash::make('password123'),
-                'active'   => 1,
+            // PermissionTableSeeder::class,
+            // RoleSeeder::class,
+            // SpecialtiesSeeder::class,   
+                    DoctorSeeder::class,
+            PatientSeeder::class,
             ]);
 
-            $user->assignRole('super_admin');
-        }
+        // 2) (اختياري) إنشاء أول مستخدم سوبر أدمن
+        // if (! User::where('email', 'admin@clinic.test')->exists()) {
+        //     $user = User::create([
+        //         'username' => 'superadmin',
+        //         'email'    => 'admin@clinic.test',
+        //         'password' => Hash::make('password123'),
+        //         'active'   => 1,
+        //     ]);
+
+        //     $user->assignRole('super_admin');
+        // }
     }
 }
