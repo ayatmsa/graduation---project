@@ -102,6 +102,11 @@ Route::post('/patients/{id}/toggle-status', [PatientController::class, 'toggleSt
 
 
 
+    // API صغيرة تجيب مواعيد الدكتور في يوم معين
+    Route::get('/appointments/doctor-schedule', [AppointmentController::class, 'doctorDaySchedule'])
+        ->name('appointments.doctorSchedule');
+
+        
 // إدارة المواعيد حسب المريض (بحث + إضافة + عرض مواعيد)
 Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatient'])
     ->name('appointments.manageByPatient');
@@ -119,5 +124,6 @@ Route::get('/appointments/{id}/edit',     [AppointmentController::class, 'edit']
 Route::put('/appointments/{id}',          [AppointmentController::class, 'update'])->name('appointments.update');
 Route::delete('/appointments/{id}',       [AppointmentController::class, 'destroy'])->name('appointments.destroy');
 Route::post('/appointments/{id}/cancel',  [AppointmentController::class, 'cancel'])->name('appointments.cancel');
+
 
 });

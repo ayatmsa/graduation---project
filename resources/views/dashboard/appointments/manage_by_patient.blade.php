@@ -105,6 +105,7 @@
                           action="{{ route('appointments.storeForPatient', $patient->id) }}">
                         @csrf
                         <div class="row">
+                            {{-- الطبيب --}}
                             <div class="col-md-4">
                                 <div class="form-group">
                                     <label>الطبيب <span class="text-danger">*</span></label>
@@ -121,25 +122,26 @@
                                 </div>
                             </div>
 
+                            {{-- الخدمة --}}
                             <div class="col-md-4">
                                 <div class="form-group">
-                                    <label>الخدمة (اختياري)</label>
+                                    <label>الخدمة / العلاج</label>
                                     <select name="service_id" class="form-control">
-                                        <option value="">-- اختر الخدمة --</option>
-                                        @foreach($services as $srv)
-                                            <option value="{{ $srv->id }}"
-                                                {{ old('service_id') == $srv->id ? 'selected' : '' }}>
-                                                {{ $srv->name }}
-                                                @if($srv->default_price)
-                                                    - ({{ number_format($srv->default_price,2) }} د.ل)
-                                                @endif
-                                            </option>
-                                        @endforeach
+                                        <option value="">-- اختر الخدمة (اختياري) --</option>
+                                        @isset($services)
+                                            @foreach($services as $service)
+                                                <option value="{{ $service->id }}"
+                                                    {{ old('service_id') == $service->id ? 'selected' : '' }}>
+                                                    {{ $service->name }}
+                                                </option>
+                                            @endforeach
+                                        @endisset
                                     </select>
                                     @error('service_id')<span class="text-danger">{{ $message }}</span>@enderror
                                 </div>
                             </div>
 
+                            {{-- التاريخ --}}
                             <div class="col-md-2">
                                 <div class="form-group">
                                     <label>تاريخ الموعد <span class="text-danger">*</span></label>
@@ -148,6 +150,7 @@
                                 </div>
                             </div>
 
+                            {{-- الوقت --}}
                             <div class="col-md-2">
                                 <div class="form-group">
                                     <label>وقت الموعد <span class="text-danger">*</span></label>
@@ -158,8 +161,8 @@
                         </div>
 
                         <div class="row">
-
-                            <div class="col-md-3">
+                            {{-- المدة --}}
+                            <div class="col-md-2">
                                 <div class="form-group">
                                     <label>المدة (دقيقة)</label>
                                     <input type="number" name="duration_minutes"
@@ -169,9 +172,9 @@
                                     @error('duration_minutes')<span class="text-danger">{{ $message }}</span>@enderror
                                 </div>
                             </div>
-
                         </div>
 
+                        {{-- ملاحظات --}}
                         <div class="form-group">
                             <label>ملاحظات (اختياري)</label>
                             <textarea name="notes" class="form-control" rows="2"
@@ -183,6 +186,29 @@
                             <i class="fa fa-check-circle"></i> إضافة الموعد
                         </button>
                     </form>
+
+                    {{-- جدول مواعيد الطبيب في نفس اليوم --}}
+                    <hr>
+                    <h4 class="text-primary">مواعيد الطبيب في هذا اليوم</h4>
+                    <div id="doctor-day-schedule-box" style="display:none;">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>المريض</th>
+                                        <th>من</th>
+                                        <th>إلى</th>
+                                        <th>الحالة</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="doctor-day-schedule-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div id="doctor-day-schedule-empty" class="text-muted" style="display:none;">
+                        لا توجد مواعيد مسجّلة لهذا الطبيب في هذا اليوم.
+                    </div>
                     @endcan
                 </div>
             </div>
@@ -236,7 +262,7 @@
                                                 {{-- تعديل --}}
                                                 @can('appointment-edit')
                                                     <a href="{{ route('appointments.edit', encrypt($appointment->id)) }}"
-                                                        class="btn btn-primary btn-sm action-btn">
+                                                       class="btn btn-primary btn-sm action-btn">
                                                         تعديل
                                                     </a>
                                                 @endcan
@@ -245,7 +271,7 @@
                                                 @can('appointment-edit')
                                                     @if($appointment->status !== 'cancelled')
                                                         <form action="{{ route('appointments.cancel', encrypt($appointment->id)) }}"
-                                                            method="POST" class="d-inline cancel-form">
+                                                              method="POST" class="d-inline cancel-form">
                                                             @csrf
                                                             <input type="hidden" name="cancel_reason">
                                                             <button type="button"
@@ -260,7 +286,7 @@
                                                 {{-- حذف نهائي --}}
                                                 @can('appointment-delete')
                                                     <form action="{{ route('appointments.destroy', encrypt($appointment->id)) }}"
-                                                        method="POST" class="d-inline delete-form">
+                                                          method="POST" class="d-inline delete-form">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="button"
@@ -284,14 +310,144 @@
         </div>
     </div>
 @endif
+@endsection
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // تأكيد إضافة الموعد
-    const addForm = document.getElementById('appointmentAddForm');
+    const addForm     = document.getElementById('appointmentAddForm');
+    const doctorSel   = addForm ? addForm.querySelector('select[name="doctor_id"]') : null;
+    const dateInput   = addForm ? addForm.querySelector('input[name="date"]') : null;
+    const timeInput   = addForm ? addForm.querySelector('input[name="time"]') : null;
+    const durationInp = addForm ? addForm.querySelector('input[name="duration_minutes"]') : null;
+
+    const scheduleBox   = document.getElementById('doctor-day-schedule-box');
+    const scheduleBody  = document.getElementById('doctor-day-schedule-body');
+    const scheduleEmpty = document.getElementById('doctor-day-schedule-empty');
+
+    const doctorScheduleUrl = "{{ route('appointments.doctorSchedule') }}";
+
+    // تحويل HH:MM إلى عدد دقائق من بداية اليوم
+    function timeToMinutes(t) {
+        if (!t) return null;
+        const [h, m] = t.split(':').map(Number);
+        return h * 60 + m;
+    }
+
+    // جلب مواعيد الدكتور في نفس اليوم وعرضها في الجدول
+    async function loadDoctorDaySchedule() {
+        if (!doctorSel || !dateInput) return;
+
+        const doctorId = doctorSel.value;
+        const dateVal  = dateInput.value;
+
+        if (!doctorId || !dateVal) {
+            scheduleBox.style.display   = 'none';
+            scheduleEmpty.style.display = 'none';
+            return;
+        }
+
+        try {
+            const url  = doctorScheduleUrl + '?doctor_id=' + doctorId + '&date=' + dateVal;
+            const resp = await fetch(url);
+            const data = await resp.json();
+
+            scheduleBody.innerHTML = '';
+
+            if (!data.success || !data.appointments.length) {
+                scheduleBox.style.display   = 'none';
+                scheduleEmpty.style.display = 'block';
+                return;
+            }
+
+            data.appointments.forEach((a, idx) => {
+                const tr = document.createElement('tr');
+                let statusText = a.status;
+                if (a.status === 'scheduled') statusText = 'محجوز';
+                else if (a.status === 'completed') statusText = 'مكتمل';
+
+                tr.innerHTML = `
+                    <td>${idx + 1}</td>
+                    <td>${a.patient}</td>
+                    <td>${a.start_time}</td>
+                    <td>${a.end_time}</td>
+                    <td>${statusText}</td>
+                `;
+                scheduleBody.appendChild(tr);
+            });
+
+            scheduleEmpty.style.display = 'none';
+            scheduleBox.style.display   = 'block';
+
+        } catch (e) {
+            console.error(e);
+            scheduleBox.style.display   = 'none';
+            scheduleEmpty.style.display = 'none';
+        }
+    }
+
+    // التحقق من وجود تضارب قبل إرسال الفورم
+    async function hasConflict() {
+        if (!doctorSel || !dateInput || !timeInput) return false;
+
+        const doctorId = doctorSel.value;
+        const dateVal  = dateInput.value;
+        const timeVal  = timeInput.value;
+        const duration = durationInp && durationInp.value ? parseInt(durationInp.value, 10) : 30;
+
+        if (!doctorId || !dateVal || !timeVal) return false;
+
+        try {
+            const url  = doctorScheduleUrl + '?doctor_id=' + doctorId + '&date=' + dateVal;
+            const resp = await fetch(url);
+            const data = await resp.json();
+
+            if (!data.success) return false;
+
+            const newStartMin = timeToMinutes(timeVal);
+            const newEndMin   = newStartMin + duration;
+
+            for (const a of data.appointments) {
+                const existStart = timeToMinutes(a.start_time);
+                const existEnd   = timeToMinutes(a.end_time);
+
+                if (existStart < newEndMin && existEnd > newStartMin) {
+                    return true;
+                }
+            }
+
+            return false;
+
+        } catch (e) {
+            console.error(e);
+            return false; // الكنترولر مازال حيتحقق مرة ثانية
+        }
+    }
+
+    // تحميل جدول مواعيد اليوم عند تغيير الدكتور أو التاريخ
+    if (doctorSel) {
+        doctorSel.addEventListener('change', loadDoctorDaySchedule);
+    }
+    if (dateInput) {
+        dateInput.addEventListener('change', loadDoctorDaySchedule);
+    }
+
+    // تأكيد إضافة الموعد + التحقق من التداخل
     if (addForm) {
-        addForm.addEventListener('submit', function (e) {
+        addForm.addEventListener('submit', async function (e) {
             e.preventDefault();
+
+            const conflict = await hasConflict();
+            if (conflict) {
+                Swal.fire({
+                    title: 'لا يمكن حجز الموعد',
+                    text: 'هناك موعد آخر لنفس الطبيب في وقت متداخل. الرجاء اختيار وقت آخر.',
+                    icon: 'error',
+                    confirmButtonText: 'حسناً',
+                    confirmButtonColor: '#d33',
+                });
+                return;
+            }
+
             Swal.fire({
                 title: 'تأكيد الحجز',
                 text: 'هل تريد حجز هذا الموعد للمريض؟',
@@ -311,8 +467,9 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.cancel-btn').forEach(btn => {
         btn.addEventListener('click', e => {
             e.preventDefault();
-            const form = btn.closest('.cancel-form');
+            const form        = btn.closest('.cancel-form');
             const hiddenInput = form.querySelector('input[name="cancel_reason"]');
+            const id          = btn.dataset.id;
 
             Swal.fire({
                 title: 'إلغاء الموعد',
@@ -338,7 +495,7 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.addEventListener('click', e => {
             e.preventDefault();
             const form = btn.closest('.delete-form');
-            const id = btn.dataset.id;
+            const id   = btn.dataset.id;
 
             Swal.fire({
                 title: 'حذف الموعد نهائياً',
@@ -355,6 +512,10 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     });
+
+    // لو راجعة من فشل فاليديشن وفي قيم، نحمل الجدول مباشرة
+    if (doctorSel && dateInput && doctorSel.value && dateInput.value) {
+        loadDoctorDaySchedule();
+    }
 });
 </script>
-@endsection
