@@ -105,7 +105,7 @@
                           action="{{ route('appointments.storeForPatient', $patient->id) }}">
                         @csrf
                         <div class="row">
-                            <div class="col-md-5">
+                            <div class="col-md-4">
                                 <div class="form-group">
                                     <label>الطبيب <span class="text-danger">*</span></label>
                                     <select name="doctor_id" class="form-control">
@@ -121,7 +121,26 @@
                                 </div>
                             </div>
 
-                            <div class="col-md-3">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>الخدمة (اختياري)</label>
+                                    <select name="service_id" class="form-control">
+                                        <option value="">-- اختر الخدمة --</option>
+                                        @foreach($services as $srv)
+                                            <option value="{{ $srv->id }}"
+                                                {{ old('service_id') == $srv->id ? 'selected' : '' }}>
+                                                {{ $srv->name }}
+                                                @if($srv->default_price)
+                                                    - ({{ number_format($srv->default_price,2) }} د.ل)
+                                                @endif
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('service_id')<span class="text-danger">{{ $message }}</span>@enderror
+                                </div>
+                            </div>
+
+                            <div class="col-md-2">
                                 <div class="form-group">
                                     <label>تاريخ الموعد <span class="text-danger">*</span></label>
                                     <input type="date" name="date" class="form-control" value="{{ old('date') }}">
@@ -136,8 +155,11 @@
                                     @error('time')<span class="text-danger">{{ $message }}</span>@enderror
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="col-md-2">
+                        <div class="row">
+
+                            <div class="col-md-3">
                                 <div class="form-group">
                                     <label>المدة (دقيقة)</label>
                                     <input type="number" name="duration_minutes"
@@ -147,6 +169,7 @@
                                     @error('duration_minutes')<span class="text-danger">{{ $message }}</span>@enderror
                                 </div>
                             </div>
+
                         </div>
 
                         <div class="form-group">
@@ -182,6 +205,7 @@
                                     <tr>
                                         <th>#</th>
                                         <th>الطبيب</th>
+                                        <th>الخدمة</th>
                                         <th>التاريخ</th>
                                         <th>الوقت</th>
                                         <th>المدة</th>
@@ -202,6 +226,7 @@
                                     <tr>
                                         <td>{{ $index + 1 }}</td>
                                         <td>{{ $appointment->doctor?->full_name ?? '-' }}</td>
+                                        <td>{{ $appointment->service?->name ?? '-' }}</td>
                                         <td>{{ $appointment->scheduled_at?->format('Y-m-d') }}</td>
                                         <td>{{ $appointment->scheduled_at?->format('H:i') }}</td>
                                         <td>{{ $appointment->duration_minutes }} دقيقة</td>
@@ -211,7 +236,7 @@
                                                 {{-- تعديل --}}
                                                 @can('appointment-edit')
                                                     <a href="{{ route('appointments.edit', encrypt($appointment->id)) }}"
-                                                       class="btn btn-primary btn-sm action-btn">
+                                                        class="btn btn-primary btn-sm action-btn">
                                                         تعديل
                                                     </a>
                                                 @endcan
@@ -220,7 +245,7 @@
                                                 @can('appointment-edit')
                                                     @if($appointment->status !== 'cancelled')
                                                         <form action="{{ route('appointments.cancel', encrypt($appointment->id)) }}"
-                                                              method="POST" class="d-inline cancel-form">
+                                                            method="POST" class="d-inline cancel-form">
                                                             @csrf
                                                             <input type="hidden" name="cancel_reason">
                                                             <button type="button"
@@ -235,7 +260,7 @@
                                                 {{-- حذف نهائي --}}
                                                 @can('appointment-delete')
                                                     <form action="{{ route('appointments.destroy', encrypt($appointment->id)) }}"
-                                                          method="POST" class="d-inline delete-form">
+                                                        method="POST" class="d-inline delete-form">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="button"
@@ -288,7 +313,6 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const form = btn.closest('.cancel-form');
             const hiddenInput = form.querySelector('input[name="cancel_reason"]');
-            const id = btn.dataset.id;
 
             Swal.fire({
                 title: 'إلغاء الموعد',

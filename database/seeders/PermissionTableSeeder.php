@@ -34,6 +34,8 @@ class PermissionTableSeeder extends Seeder
             'specialty-delete',
             'specialty-changestatus',
 
+
+
             // ===== Doctors (لما تجهزي موديول الأطباء) =====
             'doctor-list',
             'doctor-create',
@@ -59,6 +61,7 @@ class PermissionTableSeeder extends Seeder
             'service-create',
             'service-edit',
             'service-delete',
+                'service-changestatus',
 
             // ===== Medical Records (السجلات الطبية) =====
             'medical-record-list',

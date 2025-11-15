@@ -8,6 +8,7 @@ use App\Http\Controllers\Dashbored\DoctorController;
 use App\Http\Controllers\Dashbored\PatientController;
 use App\Http\Controllers\Dashbored\UserController;
 use App\Http\Controllers\Dashbored\RoleController;
+use App\Http\Controllers\Dashbored\ServiceController;
 use App\Http\Controllers\Dashbored\SpecialtyController;
 
 Auth::routes();
@@ -61,6 +62,20 @@ Route::middleware('auth')->group(function () {
     )->name('specialties.toggleStatus');
 
 
+        // Services
+    Route::get('/services',              [ServiceController::class, 'index'])->name('services.index');
+    Route::get('/services/create',       [ServiceController::class, 'create'])->name('services.create');
+    Route::post('/services',             [ServiceController::class, 'store'])->name('services.store');
+    Route::get('/services/{id}',         [ServiceController::class, 'show'])->name('services.show');
+    Route::get('/services/{id}/edit',    [ServiceController::class, 'edit'])->name('services.edit');
+    Route::put('/services/{id}',         [ServiceController::class, 'update'])->name('services.update');
+    Route::delete('/services/{id}',      [ServiceController::class, 'destroy'])->name('services.destroy');
+
+    Route::post('/services/{id}/toggle-status', [ServiceController::class, 'toggleStatus'])
+        ->name('services.toggleStatus');
+
+
+        
         // Doctors
     Route::get('/doctors',              [DoctorController::class, 'index'])->name('doctors.index');
     Route::get('/doctors/create',       [DoctorController::class, 'create'])->name('doctors.create');

@@ -82,6 +82,13 @@
                 </a>
             </li>
             @endcanany
+@canany(['service-list','service-create','service-edit','service-delete'])
+<li class="{{ Request::is('services*') ? 'current' : '' }}">
+    <a class="waves-effect" href="{{ route('services.index') }}">
+        <i class="menu-icon fa fa-medkit"></i><span>إدارة الخدمات</span>
+    </a>
+</li>
+@endcanany
 
             @canany(['doctor-list','doctor-create','doctor-edit','doctor-delete','doctor-changestatus'])
 <li class="{{ Request::is('doctors*') ? 'current' : '' }}">

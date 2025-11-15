@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\Patient;
+use App\Models\Service;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,13 +24,13 @@ class AppointmentController extends Controller
     }
 
     /**
-     * قائمة عامة لكل المواعيد (اختيارية).
+     * قائمة عامة لكل المواعيد.
      */
     public function index(Request $request)
     {
         ActivityLogger::activity('عرض قائمة المواعيد العامة');
 
-        $appointments = Appointment::with(['doctor','patient'])
+        $appointments = Appointment::with(['doctor','patient','service'])
             ->orderBy('scheduled_at', 'DESC')
             ->paginate(10);
 
@@ -50,6 +51,7 @@ class AppointmentController extends Controller
         $patient      = null;
         $appointments = collect();
         $doctors      = Doctor::where('active', 1)->orderBy('full_name')->get();
+        $services     = Service::where('active', 1)->orderBy('name')->get();
 
         if ($query) {
             $patient = Patient::where('full_name', 'like', "%{$query}%")
@@ -57,7 +59,7 @@ class AppointmentController extends Controller
                 ->first();
 
             if ($patient) {
-                $appointments = Appointment::with('doctor')
+                $appointments = Appointment::with(['doctor','service'])
                     ->where('patient_id', $patient->id)
                     ->orderBy('scheduled_at', 'DESC')
                     ->get();
@@ -67,7 +69,7 @@ class AppointmentController extends Controller
         ActivityLogger::activity('إدارة المواعيد حسب المريض - بحث: '.$query);
 
         return view('dashboard.appointments.manage_by_patient', compact(
-            'query','patient','appointments','doctors'
+            'query','patient','appointments','doctors','services'
         ));
     }
 
@@ -86,6 +88,7 @@ class AppointmentController extends Controller
 
         $this->validate($request, [
             'doctor_id'        => ['required','exists:doctors,id'],
+            'service_id'       => ['nullable','exists:services,id'],
             'date'             => ['required','date'],
             'time'             => ['required','date_format:H:i'],
             'duration_minutes' => ['nullable','integer','min:10','max:480'],
@@ -109,6 +112,7 @@ class AppointmentController extends Controller
                 Appointment::create([
                     'doctor_id'        => $request->doctor_id,
                     'patient_id'       => $patient->id,
+                    'service_id'       => $request->service_id,
                     'scheduled_at'     => $scheduled_at,
                     'duration_minutes' => $request->duration_minutes ?: 30,
                     'status'           => 'scheduled',
@@ -138,13 +142,11 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
 
-        $messages = [
-            'cancel_reason.max' => 'سبب الإلغاء طويل أكثر من اللازم',
-        ];
-
         $this->validate($request, [
             'cancel_reason' => ['nullable','string','max:255'],
-        ], $messages);
+        ], [
+            'cancel_reason.max' => 'سبب الإلغاء طويل أكثر من اللازم',
+        ]);
 
         try {
             DB::transaction(function () use ($appointment_id, $request) {
@@ -172,12 +174,13 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
 
-        $appointment = Appointment::with(['doctor','patient'])->findOrFail($appointment_id);
+        $appointment = Appointment::with(['doctor','patient','service'])->findOrFail($appointment_id);
         $doctors     = Doctor::where('active', 1)->orderBy('full_name')->get();
+        $services    = Service::where('active', 1)->orderBy('name')->get();
 
         ActivityLogger::activity($appointment_id . ': عرض صفحة تعديل موعد');
 
-        return view('dashboard.appointments.edit', compact('appointment','doctors'));
+        return view('dashboard.appointments.edit', compact('appointment','doctors','services'));
     }
 
     /**
@@ -197,6 +200,7 @@ class AppointmentController extends Controller
 
         $this->validate($request, [
             'doctor_id'        => ['required','exists:doctors,id'],
+            'service_id'       => ['nullable','exists:services,id'],
             'date'             => ['required','date'],
             'time'             => ['required','date_format:H:i'],
             'duration_minutes' => ['nullable','integer','min:10','max:480'],
@@ -221,6 +225,7 @@ class AppointmentController extends Controller
                 }
 
                 $appointment->doctor_id        = $request->doctor_id;
+                $appointment->service_id       = $request->service_id;
                 $appointment->scheduled_at     = $scheduled_at;
                 $appointment->duration_minutes = $request->duration_minutes ?: 30;
                 $appointment->status           = $request->status;
@@ -276,7 +281,8 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
 
-        $appointment = Appointment::with(['doctor','patient','creator'])->findOrFail($appointment_id);
+        $appointment = Appointment::with(['doctor','patient','creator','service'])
+            ->findOrFail($appointment_id);
 
         ActivityLogger::activity($appointment_id . ': عرض بيانات موعد');
 

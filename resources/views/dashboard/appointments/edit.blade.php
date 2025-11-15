@@ -52,7 +52,7 @@
                     @method('PUT')
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label>الطبيب <span class="text-danger">*</span></label>
                                 <select name="doctor_id" class="form-control">
@@ -68,7 +68,23 @@
                             </div>
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>الخدمة</label>
+                                <select name="service_id" class="form-control">
+                                    <option value="">-- اختر الخدمة --</option>
+                                    @foreach($services as $srv)
+                                        <option value="{{ $srv->id }}"
+                                            {{ old('service_id', $appointment->service_id) == $srv->id ? 'selected' : '' }}>
+                                            {{ $srv->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('service_id')<span class="text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+
+                        <div class="col-md-2">
                             <div class="form-group">
                                 <label>تاريخ الموعد <span class="text-danger">*</span></label>
                                 <input type="date"
@@ -79,7 +95,7 @@
                             </div>
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <div class="form-group">
                                 <label>وقت الموعد <span class="text-danger">*</span></label>
                                 <input type="time"

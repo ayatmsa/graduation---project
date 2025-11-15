@@ -47,6 +47,7 @@
                             <th>#</th>
                             <th>الطبيب</th>
                             <th>المريض</th>
+                            <th>الخدمة</th>
                             <th>التاريخ</th>
                             <th>الوقت</th>
                             <th>المدة</th>
@@ -68,6 +69,7 @@
                             <td>{{ $i + $index + 1 }}</td>
                             <td>{{ $appointment->doctor?->full_name ?? '-' }}</td>
                             <td>{{ $appointment->patient?->full_name ?? '-' }}</td>
+                            <td>{{ $appointment->service?->name ?? '-' }}</td>
                             <td>{{ $appointment->scheduled_at?->format('Y-m-d') }}</td>
                             <td>{{ $appointment->scheduled_at?->format('H:i') }}</td>
                             <td>{{ $appointment->duration_minutes }} دقيقة</td>
@@ -118,7 +120,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted">لا توجد مواعيد مسجّلة حالياً.</td>
+                            <td colspan="9" class="text-center text-muted">لا توجد مواعيد مسجّلة حالياً.</td>
                         </tr>
                     @endforelse
                     </tbody>
@@ -138,7 +140,6 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const form = btn.closest('.cancel-form');
             const hiddenInput = form.querySelector('input[name="cancel_reason"]');
-            const id = btn.dataset.id;
 
             Swal.fire({
                 title: 'إلغاء الموعد',

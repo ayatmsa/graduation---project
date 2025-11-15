@@ -12,6 +12,7 @@ class Appointment extends Model
     protected $fillable = [
         'doctor_id',
         'patient_id',
+        'service_id',
         'scheduled_at',
         'duration_minutes',
         'status',
@@ -37,5 +38,10 @@ class Appointment extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function service()
+    {
+        return $this->belongsTo(Service::class, 'service_id');
     }
 }
