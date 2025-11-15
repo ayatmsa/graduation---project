@@ -21,6 +21,7 @@
 <div class="row small-spacing">
     <div class="col-lg-10 col-xs-12">
 
+        {{-- بيانات المريض --}}
         <div class="box-content card white">
             <h3 class="box-title"><i class="fa fa-user"></i> بيانات المريض</h3>
             <div class="card-content">
@@ -41,6 +42,7 @@
             </div>
         </div>
 
+        {{-- تعديل الموعد --}}
         <div class="box-content card white">
             <h3 class="box-title"><i class="fa fa-edit"></i> تعديل بيانات الموعد</h3>
             <div class="card-content">
@@ -52,6 +54,7 @@
                     @method('PUT')
 
                     <div class="row">
+                        {{-- الطبيب --}}
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>الطبيب <span class="text-danger">*</span></label>
@@ -68,15 +71,16 @@
                             </div>
                         </div>
 
+                        {{-- الخدمة --}}
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>الخدمة</label>
+                                <label>الخدمة / العلاج</label>
                                 <select name="service_id" class="form-control">
-                                    <option value="">-- اختر الخدمة --</option>
-                                    @foreach($services as $srv)
-                                        <option value="{{ $srv->id }}"
-                                            {{ old('service_id', $appointment->service_id) == $srv->id ? 'selected' : '' }}>
-                                            {{ $srv->name }}
+                                    <option value="">-- اختر الخدمة (اختياري) --</option>
+                                    @foreach($services as $service)
+                                        <option value="{{ $service->id }}"
+                                            {{ old('service_id', $appointment->service_id) == $service->id ? 'selected' : '' }}>
+                                            {{ $service->name }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -84,6 +88,7 @@
                             </div>
                         </div>
 
+                        {{-- التاريخ --}}
                         <div class="col-md-2">
                             <div class="form-group">
                                 <label>تاريخ الموعد <span class="text-danger">*</span></label>
@@ -95,6 +100,7 @@
                             </div>
                         </div>
 
+                        {{-- الوقت --}}
                         <div class="col-md-2">
                             <div class="form-group">
                                 <label>وقت الموعد <span class="text-danger">*</span></label>
@@ -108,7 +114,7 @@
                     </div>
 
                     <div class="row">
-
+                        {{-- المدة --}}
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>المدة (بالدقائق)</label>
@@ -121,6 +127,7 @@
                             </div>
                         </div>
 
+                        {{-- الحالة --}}
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>حالة الموعد <span class="text-danger">*</span></label>
@@ -134,6 +141,7 @@
                             </div>
                         </div>
 
+                        {{-- سبب الإلغاء --}}
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>سبب الإلغاء (لو الحالة ملغى)</label>
@@ -147,6 +155,7 @@
                         </div>
                     </div>
 
+                    {{-- ملاحظات --}}
                     <div class="form-group">
                         <label>ملاحظات</label>
                         <textarea name="notes"

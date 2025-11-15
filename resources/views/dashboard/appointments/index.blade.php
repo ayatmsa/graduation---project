@@ -31,7 +31,9 @@
 <div class="row small-spacing">
     <div class="col-xs-12">
         <div class="box-content">
-            <h3><i class="ico fa fa-calendar"></i> @yield('title')</h3>
+            <h3>
+                <i class="ico fa fa-calendar"></i> @yield('title')
+            </h3>
             <br>
 
             <a class="btn btn-info" href="{{ route('appointments.manageByPatient') }}">
@@ -43,17 +45,17 @@
             <div class="table-responsive">
                 <table class="table table-striped table-bordered">
                     <thead class="bg-primary text-white">
-                        <tr>
-                            <th>#</th>
-                            <th>الطبيب</th>
-                            <th>المريض</th>
-                            <th>الخدمة</th>
-                            <th>التاريخ</th>
-                            <th>الوقت</th>
-                            <th>المدة</th>
-                            <th>الحالة</th>
-                            <th>الإجراءات</th>
-                        </tr>
+                    <tr>
+                        <th>#</th>
+                        <th>الطبيب</th>
+                        <th>المريض</th>
+                        <th>الخدمة</th>
+                        <th>التاريخ</th>
+                        <th>الوقت</th>
+                        <th>المدة</th>
+                        <th>الحالة</th>
+                        <th>الإجراءات</th>
+                    </tr>
                     </thead>
                     <tbody>
                     @forelse($appointments as $index => $appointment)
@@ -76,11 +78,13 @@
                             <td>{{ $statusText }}</td>
                             <td>
                                 <div class="action-group">
+                                    {{-- عرض --}}
                                     <a href="{{ route('appointments.show', encrypt($appointment->id)) }}"
                                        class="btn btn-info btn-sm action-btn">
                                         عرض
                                     </a>
 
+                                    {{-- تعديل --}}
                                     @can('appointment-edit')
                                         <a href="{{ route('appointments.edit', encrypt($appointment->id)) }}"
                                            class="btn btn-primary btn-sm action-btn">
@@ -88,6 +92,7 @@
                                         </a>
                                     @endcan
 
+                                    {{-- إلغاء (status = cancelled) --}}
                                     @can('appointment-edit')
                                         @if($appointment->status !== 'cancelled')
                                             <form action="{{ route('appointments.cancel', encrypt($appointment->id)) }}"
@@ -103,6 +108,7 @@
                                         @endif
                                     @endcan
 
+                                    {{-- حذف نهائي --}}
                                     @can('appointment-delete')
                                         <form action="{{ route('appointments.destroy', encrypt($appointment->id)) }}"
                                               method="POST" class="d-inline delete-form">
@@ -120,7 +126,9 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center text-muted">لا توجد مواعيد مسجّلة حالياً.</td>
+                            <td colspan="9" class="text-center text-muted">
+                                لا توجد مواعيد مسجّلة حالياً.
+                            </td>
                         </tr>
                     @endforelse
                     </tbody>
@@ -134,12 +142,14 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // إلغاء
+
+    // إلغاء موعد
     document.querySelectorAll('.cancel-btn').forEach(btn => {
         btn.addEventListener('click', e => {
             e.preventDefault();
             const form = btn.closest('.cancel-form');
             const hiddenInput = form.querySelector('input[name="cancel_reason"]');
+            const id = btn.dataset.id;
 
             Swal.fire({
                 title: 'إلغاء الموعد',
@@ -182,6 +192,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     });
+
 });
 </script>
 @endsection

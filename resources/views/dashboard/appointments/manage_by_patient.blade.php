@@ -128,14 +128,12 @@
                                     <label>الخدمة / العلاج</label>
                                     <select name="service_id" class="form-control">
                                         <option value="">-- اختر الخدمة (اختياري) --</option>
-                                        @isset($services)
-                                            @foreach($services as $service)
-                                                <option value="{{ $service->id }}"
-                                                    {{ old('service_id') == $service->id ? 'selected' : '' }}>
-                                                    {{ $service->name }}
-                                                </option>
-                                            @endforeach
-                                        @endisset
+                                        @foreach($services as $service)
+                                            <option value="{{ $service->id }}"
+                                                {{ old('service_id') == $service->id ? 'selected' : '' }}>
+                                                {{ $service->name }}
+                                            </option>
+                                        @endforeach
                                     </select>
                                     @error('service_id')<span class="text-danger">{{ $message }}</span>@enderror
                                 </div>
@@ -162,7 +160,7 @@
 
                         <div class="row">
                             {{-- المدة --}}
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <div class="form-group">
                                     <label>المدة (دقيقة)</label>
                                     <input type="number" name="duration_minutes"
@@ -174,7 +172,6 @@
                             </div>
                         </div>
 
-                        {{-- ملاحظات --}}
                         <div class="form-group">
                             <label>ملاحظات (اختياري)</label>
                             <textarea name="notes" class="form-control" rows="2"
@@ -182,33 +179,34 @@
                             @error('notes')<span class="text-danger">{{ $message }}</span>@enderror
                         </div>
 
+                        {{-- جدول مواعيد الطبيب في هذا اليوم --}}
+                        <div class="form-group">
+                            <label class="text-primary">مواعيد الطبيب في هذا اليوم</label>
+                            <div id="doctor-day-schedule-empty" class="text-muted">
+                                اختر الطبيب والتاريخ لعرض مواعيده.
+                            </div>
+                            <div id="doctor-day-schedule-box" style="display:none; margin-top:10px;">
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>المريض</th>
+                                                <th>من</th>
+                                                <th>إلى</th>
+                                                <th>الحالة</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="doctor-day-schedule-body"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
                         <button type="submit" class="btn btn-success">
                             <i class="fa fa-check-circle"></i> إضافة الموعد
                         </button>
                     </form>
-
-                    {{-- جدول مواعيد الطبيب في نفس اليوم --}}
-                    <hr>
-                    <h4 class="text-primary">مواعيد الطبيب في هذا اليوم</h4>
-                    <div id="doctor-day-schedule-box" style="display:none;">
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-striped">
-                                <thead>
-                                    <tr>
-                                        <th>#</th>
-                                        <th>المريض</th>
-                                        <th>من</th>
-                                        <th>إلى</th>
-                                        <th>الحالة</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="doctor-day-schedule-body"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div id="doctor-day-schedule-empty" class="text-muted" style="display:none;">
-                        لا توجد مواعيد مسجّلة لهذا الطبيب في هذا اليوم.
-                    </div>
                     @endcan
                 </div>
             </div>
@@ -310,30 +308,28 @@
         </div>
     </div>
 @endif
-@endsection
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const addForm     = document.getElementById('appointmentAddForm');
-    const doctorSel   = addForm ? addForm.querySelector('select[name="doctor_id"]') : null;
-    const dateInput   = addForm ? addForm.querySelector('input[name="date"]') : null;
-    const timeInput   = addForm ? addForm.querySelector('input[name="time"]') : null;
-    const durationInp = addForm ? addForm.querySelector('input[name="duration_minutes"]') : null;
 
-    const scheduleBox   = document.getElementById('doctor-day-schedule-box');
-    const scheduleBody  = document.getElementById('doctor-day-schedule-body');
-    const scheduleEmpty = document.getElementById('doctor-day-schedule-empty');
+    const addForm        = document.getElementById('appointmentAddForm');
+    const doctorSel      = addForm ? addForm.querySelector('select[name="doctor_id"]') : null;
+    const dateInput      = addForm ? addForm.querySelector('input[name="date"]') : null;
+    const timeInput      = addForm ? addForm.querySelector('input[name="time"]') : null;
+    const durationInput  = addForm ? addForm.querySelector('input[name="duration_minutes"]') : null;
+
+    const scheduleBox    = document.getElementById('doctor-day-schedule-box');
+    const scheduleBody   = document.getElementById('doctor-day-schedule-body');
+    const scheduleEmpty  = document.getElementById('doctor-day-schedule-empty');
 
     const doctorScheduleUrl = "{{ route('appointments.doctorSchedule') }}";
 
-    // تحويل HH:MM إلى عدد دقائق من بداية اليوم
     function timeToMinutes(t) {
         if (!t) return null;
-        const [h, m] = t.split(':').map(Number);
-        return h * 60 + m;
+        const parts = t.split(':');
+        return parseInt(parts[0],10)*60 + parseInt(parts[1],10);
     }
 
-    // جلب مواعيد الدكتور في نفس اليوم وعرضها في الجدول
     async function loadDoctorDaySchedule() {
         if (!doctorSel || !dateInput) return;
 
@@ -342,7 +338,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!doctorId || !dateVal) {
             scheduleBox.style.display   = 'none';
-            scheduleEmpty.style.display = 'none';
+            scheduleEmpty.style.display = 'block';
+            scheduleEmpty.textContent   = 'اختر الطبيب والتاريخ لعرض مواعيده.';
             return;
         }
 
@@ -356,15 +353,18 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!data.success || !data.appointments.length) {
                 scheduleBox.style.display   = 'none';
                 scheduleEmpty.style.display = 'block';
+                scheduleEmpty.textContent   = 'لا توجد مواعيد مسجّلة لهذا الطبيب في هذا اليوم.';
                 return;
             }
 
             data.appointments.forEach((a, idx) => {
-                const tr = document.createElement('tr');
                 let statusText = a.status;
                 if (a.status === 'scheduled') statusText = 'محجوز';
                 else if (a.status === 'completed') statusText = 'مكتمل';
+                else if (a.status === 'no_show')   statusText = 'لم يحضر';
+                else if (a.status === 'cancelled') statusText = 'ملغى';
 
+                const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td>${idx + 1}</td>
                     <td>${a.patient}</td>
@@ -381,18 +381,18 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (e) {
             console.error(e);
             scheduleBox.style.display   = 'none';
-            scheduleEmpty.style.display = 'none';
+            scheduleEmpty.style.display = 'block';
+            scheduleEmpty.textContent   = 'تعذّر تحميل جدول مواعيد الطبيب.';
         }
     }
 
-    // التحقق من وجود تضارب قبل إرسال الفورم
     async function hasConflict() {
         if (!doctorSel || !dateInput || !timeInput) return false;
 
         const doctorId = doctorSel.value;
         const dateVal  = dateInput.value;
         const timeVal  = timeInput.value;
-        const duration = durationInp && durationInp.value ? parseInt(durationInp.value, 10) : 30;
+        const duration = durationInput && durationInput.value ? parseInt(durationInput.value, 10) : 30;
 
         if (!doctorId || !dateVal || !timeVal) return false;
 
@@ -419,19 +419,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
         } catch (e) {
             console.error(e);
-            return false; // الكنترولر مازال حيتحقق مرة ثانية
+            return false; // نخليه false والباك إند أساساً يدير تشيك ثاني
         }
     }
 
-    // تحميل جدول مواعيد اليوم عند تغيير الدكتور أو التاريخ
-    if (doctorSel) {
+    if (doctorSel && dateInput) {
         doctorSel.addEventListener('change', loadDoctorDaySchedule);
-    }
-    if (dateInput) {
         dateInput.addEventListener('change', loadDoctorDaySchedule);
     }
 
-    // تأكيد إضافة الموعد + التحقق من التداخل
+    if (doctorSel && dateInput && doctorSel.value && dateInput.value) {
+        loadDoctorDaySchedule();
+    }
+
     if (addForm) {
         addForm.addEventListener('submit', async function (e) {
             e.preventDefault();
@@ -467,9 +467,9 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.cancel-btn').forEach(btn => {
         btn.addEventListener('click', e => {
             e.preventDefault();
-            const form        = btn.closest('.cancel-form');
+            const form = btn.closest('.cancel-form');
             const hiddenInput = form.querySelector('input[name="cancel_reason"]');
-            const id          = btn.dataset.id;
+            const id = btn.dataset.id;
 
             Swal.fire({
                 title: 'إلغاء الموعد',
@@ -495,7 +495,7 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.addEventListener('click', e => {
             e.preventDefault();
             const form = btn.closest('.delete-form');
-            const id   = btn.dataset.id;
+            const id = btn.dataset.id;
 
             Swal.fire({
                 title: 'حذف الموعد نهائياً',
@@ -513,9 +513,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // لو راجعة من فشل فاليديشن وفي قيم، نحمل الجدول مباشرة
-    if (doctorSel && dateInput && doctorSel.value && dateInput.value) {
-        loadDoctorDaySchedule();
-    }
 });
 </script>
+@endsection
