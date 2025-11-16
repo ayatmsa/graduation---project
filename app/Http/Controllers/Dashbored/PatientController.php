@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashbored;
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use RealRashid\SweetAlert\Facades\Alert;
 use jeremykenedy\LaravelLogger\App\Http\Traits\ActivityLogger;
@@ -19,11 +20,51 @@ class PatientController extends Controller
         $this->middleware('permission:patient-delete', ['only' => ['destroy']]);
     }
 
+    /**
+     * دالة داخلية: لو اليوزر دكتور → نتأكد إن المريض هذا من مرضاه (عنده معه مواعيد).
+     */
+    private function ensureDoctorCanAccessPatient(Patient $patient): void
+    {
+        $user = Auth::user();
+
+        if ($user && $user->hasRole('doctor')) {
+            $doctor = $user->doctor ?? null;
+
+            // لو ما عنداش doctor مربوط أو المريض ماعنداش مواعيد معاه → ممنوع
+            if (! $doctor || ! $patient->appointments()
+                    ->where('doctor_id', $doctor->id)
+                    ->exists()
+            ) {
+                abort(403, 'غير مسموح لك بعرض أو تعديل بيانات هذا المريض.');
+            }
+        }
+    }
+
     public function index(Request $request)
     {
         ActivityLogger::activity('عرض صفحة كافة المرضى');
 
-        $patients = Patient::orderBy('id','DESC')->paginate(10);
+        $user = Auth::user();
+
+        $patientsQuery = Patient::query();
+
+        // لو رول doctor → يشوف غير المرضى اللي عندهم مواعيد معه
+        if ($user && $user->hasRole('doctor')) {
+            $doctor = $user->doctor ?? null;
+
+            if ($doctor) {
+                $patientsQuery->whereHas('appointments', function ($q) use ($doctor) {
+                    $q->where('doctor_id', $doctor->id);
+                });
+            } else {
+                // دكتور بدون سجل doctor → ما نعرضش شيء
+                $patientsQuery->whereRaw('1=0');
+            }
+        }
+
+        $patients = $patientsQuery
+            ->orderBy('id','DESC')
+            ->paginate(10);
 
         return view('dashboard.patients.index', compact('patients'))
             ->with('i', ($request->input('page', 1) - 1) * 10);
@@ -87,6 +128,9 @@ class PatientController extends Controller
 
         $patient = Patient::findOrFail($patient_id);
 
+        // دكتور؟ تأكد إنه من مرضاه
+        $this->ensureDoctorCanAccessPatient($patient);
+
         ActivityLogger::activity($patient_id . ': عرض بيانات مريض');
         return view('dashboard.patients.show', compact('patient'));
     }
@@ -97,6 +141,9 @@ class PatientController extends Controller
 
         $patient = Patient::findOrFail($patient_id);
 
+        // دكتور؟ تأكد إنه من مرضاه
+        $this->ensureDoctorCanAccessPatient($patient);
+
         ActivityLogger::activity($patient_id . ': عرض صفحة تعديل مريض');
         return view('dashboard.patients.edit', compact('patient'));
     }
@@ -105,6 +152,9 @@ class PatientController extends Controller
     {
         $patient_id = decrypt($id);
         $patient    = Patient::findOrFail($patient_id);
+
+        // دكتور؟ تأكد إنه من مرضاه
+        $this->ensureDoctorCanAccessPatient($patient);
 
         $messages = [
             'full_name.required' => 'الرجاء إدخال اسم المريض',
@@ -152,14 +202,18 @@ class PatientController extends Controller
     {
         $patient_id = decrypt($id);
 
+        $patient = Patient::findOrFail($patient_id);
+
+        // دكتور؟ تأكد إنه من مرضاه
+        $this->ensureDoctorCanAccessPatient($patient);
+
         try {
-            DB::transaction(function () use ($patient_id) {
-                $patient = Patient::findOrFail($patient_id);
+            DB::transaction(function () use ($patient) {
                 $patient->delete();
             });
 
             Alert::success('تم حذف المريض بنجاح');
-            ActivityLogger::activity($patient_id . ': حذف مريض');
+            ActivityLogger::activity($patient->id . ': حذف مريض');
             return redirect()->route('patients.index');
         } catch (\Exception $e) {
             Alert::warning($e->getMessage());
@@ -172,15 +226,19 @@ class PatientController extends Controller
     {
         $patient_id = decrypt($id);
 
+        $patient = Patient::findOrFail($patient_id);
+
+        // دكتور؟ تأكد إنه من مرضاه
+        $this->ensureDoctorCanAccessPatient($patient);
+
         try {
-            DB::transaction(function () use ($patient_id) {
-                $patient = Patient::findOrFail($patient_id);
+            DB::transaction(function () use ($patient) {
                 $patient->active = ! $patient->active;
                 $patient->save();
             });
 
             Alert::success('تم تغيير حالة المريض بنجاح');
-            ActivityLogger::activity($patient_id . ': تغيير حالة مريض');
+            ActivityLogger::activity($patient->id . ': تغيير حالة مريض');
             return redirect()->route('patients.index');
         } catch (\Exception $e) {
             Alert::warning($e->getMessage());
