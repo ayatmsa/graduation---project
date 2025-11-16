@@ -122,18 +122,36 @@ class PatientController extends Controller
         }
     }
 
-    public function show($id)
-    {
-        $patient_id = decrypt($id);
+   public function show($id)
+{
+    $patient_id = decrypt($id);
 
-        $patient = Patient::findOrFail($patient_id);
+    // نجيب المريض مع مواعيده (والدكتور + الخدمة)
+    $patient = Patient::with([
+        'appointments.doctor',
+        'appointments.service',
+    ])->findOrFail($patient_id);
 
-        // دكتور؟ تأكد إنه من مرضاه
-        $this->ensureDoctorCanAccessPatient($patient);
+    // دكتور؟ تأكد إنه من مرضاه
+    $this->ensureDoctorCanAccessPatient($patient);
 
-        ActivityLogger::activity($patient_id . ': عرض بيانات مريض');
-        return view('dashboard.patients.show', compact('patient'));
+    // نجهز استعلام للمواعيد
+    $appointmentsQuery = $patient->appointments()
+        ->with(['doctor','service'])
+        ->orderBy('scheduled_at', 'DESC');
+
+    // لو اليوزر دكتور → نظهرله غير مواعيده مع المريض
+    $user = \Illuminate\Support\Facades\Auth::user();
+    if ($user && $user->hasRole('doctor') && $user->doctor) {
+        $appointmentsQuery->where('doctor_id', $user->doctor->id);
     }
+
+    $appointments = $appointmentsQuery->get();
+
+    ActivityLogger::activity($patient_id . ': عرض بيانات مريض');
+    return view('dashboard.patients.show', compact('patient','appointments'));
+}
+
 
     public function edit($id)
     {

@@ -17,6 +17,7 @@
 
 <div class="row small-spacing">
     <div class="col-lg-9 col-xs-12">
+        {{-- بطاقة بيانات المريض --}}
         <div class="box-content card">
             <h3 class="box-title"><i class="fa fa-user"></i> بيانات المريض</h3>
             <div class="card-content">
@@ -140,6 +141,63 @@
 
             </div>
         </div>
+
+        {{-- بطاقة مواعيد المريض --}}
+        <div class="box-content card">
+            <h3 class="box-title"><i class="fa fa-calendar"></i> مواعيد هذا المريض</h3>
+            <div class="card-content">
+                @if(isset($appointments) && $appointments->isNotEmpty())
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered">
+                            <thead class="bg-primary text-white">
+                                <tr>
+                                    <th>#</th>
+                                    <th>الطبيب</th>
+                                    <th>الخدمة</th>
+                                    <th>التاريخ</th>
+                                    <th>الوقت</th>
+                                    <th>المدة</th>
+                                    <th>الحالة</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($appointments as $index => $appointment)
+                                    @php
+                                        $statusText = [
+                                            'scheduled' => 'محجوز',
+                                            'cancelled' => 'ملغى',
+                                            'completed' => 'مكتمل',
+                                            'no_show'   => 'لم يحضر',
+                                        ][$appointment->status] ?? $appointment->status;
+                                    @endphp
+                                    <tr>
+                                        <td>{{ $index + 1 }}</td>
+                                        <td>{{ $appointment->doctor?->full_name ?? '-' }}</td>
+                                        <td>{{ $appointment->service?->name ?? '-' }}</td>
+                                        <td>{{ $appointment->scheduled_at?->format('Y-m-d') }}</td>
+                                        <td>{{ $appointment->scheduled_at?->format('H:i') }}</td>
+                                        <td>{{ $appointment->duration_minutes }} دقيقة</td>
+                                        <td>{{ $statusText }}</td>
+                                        <td>
+                                            <a href="{{ route('appointments.show', encrypt($appointment->id)) }}"
+                                               class="btn btn-xs btn-info">
+                                                عرض الموعد
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <p class="text-muted text-center" style="margin:10px 0;">
+                        لا توجد مواعيد مسجّلة لهذا المريض.
+                    </p>
+                @endif
+            </div>
+        </div>
+
     </div>
 </div>
 @endsection
