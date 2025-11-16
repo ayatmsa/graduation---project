@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Dashbored;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use App\Models\DoctorDayOff;
+use App\Models\DoctorWorkingHour;
 use App\Models\Patient;
 use App\Models\Service;
 use App\Models\User;
@@ -19,10 +21,73 @@ class AppointmentController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('permission:appointment-list',   ['only' => ['index','show','manageByPatient','doctorDaySchedule']]);
-        $this->middleware('permission:appointment-create', ['only' => ['storeForPatient']]);
-        $this->middleware('permission:appointment-edit',   ['only' => ['edit','update','cancel']]);
-        $this->middleware('permission:appointment-delete', ['only' => ['destroy']]);
+        // عرض القوائم + التفاصيل + شاشة إدارة المواعيد حسب المريض + API جدول اليوم
+        $this->middleware('permission:appointment-list', [
+            'only' => ['index','show','manageByPatient','doctorDaySchedule']
+        ]);
+
+        // إنشاء موعد
+        $this->middleware('permission:appointment-create', [
+            'only' => ['storeForPatient']
+        ]);
+
+        // تعديل موعد
+        $this->middleware('permission:appointment-edit', [
+            'only' => ['edit','update']
+        ]);
+
+        // إلغاء موعد (تغيير الحالة إلى cancelled)
+        $this->middleware('permission:appointment-cancel', [
+            'only' => ['cancel']
+        ]);
+
+        // حذف نهائي
+        $this->middleware('permission:appointment-delete', [
+            'only' => ['destroy']
+        ]);
+    }
+
+    /**
+     * التأكد أن الموعد داخل دوام الطبيب ومش في يوم إجازة.
+     *
+     * @throws \Exception
+     */
+    private function ensureWithinDoctorSchedule(int $doctorId, string $scheduledAt, int $durationMinutes = 30): void
+    {
+        $dt       = Carbon::parse($scheduledAt);   // 2025-11-15 10:30:00
+        $date     = $dt->toDateString();           // 2025-11-15
+        $weekday  = $dt->dayOfWeek;                // 0-6 (الأحد = 0)
+
+        // 1) لو عنده إجازة في هذا اليوم
+        $dayOffExists = DoctorDayOff::where('doctor_id', $doctorId)
+            ->where('off_date', $date)
+            ->exists();
+
+        if ($dayOffExists) {
+            throw new \Exception('لا يمكن حجز موعد في هذا اليوم، الطبيب في إجازة.');
+        }
+
+        // 2) نجيب وقت الدوام لليوم هذا
+        $workingHour = DoctorWorkingHour::where('doctor_id', $doctorId)
+            ->where('weekday', $weekday)
+            ->where('active', 1)
+            ->first();
+
+        if (! $workingHour) {
+            throw new \Exception('لا يوجد وقت دوام محدد لهذا الطبيب في هذا اليوم.');
+        }
+
+        // نحسب بداية ونهاية الدوام كـ DateTime
+        $start = Carbon::parse($date . ' ' . $workingHour->start_time); // مثال 09:00
+        $end   = Carbon::parse($date . ' ' . $workingHour->end_time);   // مثال 14:00
+
+        $appointmentStart = $dt;
+        $appointmentEnd   = (clone $dt)->addMinutes($durationMinutes);
+
+        // لازم الموعد بالكامل يكون داخل الفترة
+        if ($appointmentStart->lt($start) || $appointmentEnd->gt($end)) {
+            throw new \Exception('وقت الموعد خارج نطاق دوام الطبيب في هذا اليوم.');
+        }
     }
 
     /**
@@ -41,7 +106,11 @@ class AppointmentController extends Controller
     }
 
     /**
-     * شاشة إدارة المواعيد حسب المريض (بحث + عرض بيانات المريض + مواعيده + إضافة موعد).
+     * شاشة إدارة المواعيد حسب المريض:
+     * - بحث باسم / هاتف
+     * - عرض بيانات المريض
+     * - عرض مواعيده
+     * - إضافة موعد جديد له
      */
     public function manageByPatient(Request $request)
     {
@@ -65,10 +134,10 @@ class AppointmentController extends Controller
             }
         }
 
-        ActivityLogger::activity('إدارة المواعيد حسب المريض - بحث: '.$query);
+        ActivityLogger::activity('إدارة المواعيد حسب المريض - بحث: ' . $query);
 
         return view('dashboard.appointments.manage_by_patient', compact(
-            'query','patient','appointments','doctors','services'
+            'query', 'patient', 'appointments', 'doctors', 'services'
         ));
     }
 
@@ -78,8 +147,8 @@ class AppointmentController extends Controller
     public function doctorDaySchedule(Request $request)
     {
         $request->validate([
-            'doctor_id' => ['required','exists:doctors,id'],
-            'date'      => ['required','date'],
+            'doctor_id' => ['required', 'exists:doctors,id'],
+            'date'      => ['required', 'date'],
         ]);
 
         $doctorId = $request->doctor_id;
@@ -134,10 +203,17 @@ class AppointmentController extends Controller
 
         try {
             DB::transaction(function () use ($request, $patient) {
-                $scheduled_at = $request->date.' '.$request->time.':00';
+                $scheduled_at = $request->date . ' ' . $request->time . ':00';
                 $duration     = $request->duration_minutes ?: 30;
 
-                // منع تضارب مواعيد لنفس الطبيب في نفس اليوم (حسب المدة)
+                // ✅ أولاً: التأكد أن الموعد داخل دوام الطبيب وليس في يوم إجازة
+                $this->ensureWithinDoctorSchedule(
+                    (int) $request->doctor_id,
+                    $scheduled_at,
+                    (int) $duration
+                );
+
+                // ✅ ثانياً: منع تداخل المواعيد لنفس الطبيب في نفس اليوم حسب المدة
                 $newStart = Carbon::parse($scheduled_at);
                 $newEnd   = (clone $newStart)->addMinutes($duration);
 
@@ -260,13 +336,22 @@ class AppointmentController extends Controller
 
         try {
             DB::transaction(function () use ($request, $appointment) {
-                $scheduled_at = $request->date.' '.$request->time.':00';
+                $scheduled_at = $request->date . ' ' . $request->time . ':00';
                 $duration     = $request->duration_minutes ?: 30;
 
                 $newStart = Carbon::parse($scheduled_at);
                 $newEnd   = (clone $newStart)->addMinutes($duration);
 
-                // منع تضارب مع مواعيد أخرى لنفس الطبيب (مع تجاهل الموعد الحالي)
+                // ✅ لو الموعد حيكون "محجوز" بعد التعديل، نتحقق من دوام الطبيب والإجازة
+                if ($request->status === 'scheduled') {
+                    $this->ensureWithinDoctorSchedule(
+                        (int) $request->doctor_id,
+                        $scheduled_at,
+                        (int) $duration
+                    );
+                }
+
+                // ✅ منع تضارب مع مواعيد أخرى لنفس الطبيب (مع تجاهل الموعد الحالي)
                 $conflict = Appointment::where('doctor_id', $request->doctor_id)
                     ->whereDate('scheduled_at', $newStart->toDateString())
                     ->where('id', '!=', $appointment->id)

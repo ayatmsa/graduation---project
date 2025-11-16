@@ -49,7 +49,7 @@ class RoleSeeder extends Seeder
             'patient-list',
             'medical-record-list','medical-record-create','medical-record-edit',
             'dental-chart-view','dental-chart-update',
-            'appointment-list',
+            'appointment-list','doctor-schedule-manage',
             'dashboard-view', // لو حابة تعطيه إحصائيات بسيطة لنفسه
         ]);
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashbored\AppointmentController;
 use App\Http\Controllers\Dashbored\DashboradController;
 use App\Http\Controllers\Dashbored\DoctorController;
+use App\Http\Controllers\Dashbored\DoctorScheduleController;
 use App\Http\Controllers\Dashbored\PatientController;
 use App\Http\Controllers\Dashbored\UserController;
 use App\Http\Controllers\Dashbored\RoleController;
@@ -88,7 +89,32 @@ Route::middleware('auth')->group(function () {
     Route::post('/doctors/{id}/toggle-status', [DoctorController::class, 'toggleStatus'])
         ->name('doctors.toggleStatus');
 
+Route::middleware(['auth','permission:doctor-schedule-manage'])->group(function () {
 
+    // شاشة إدارة جدول دوام الطبيب + الإجازات
+    Route::get('/doctors/{id}/schedule', [DoctorScheduleController::class, 'edit'])
+        ->name('doctors.schedule.edit');
+
+    // حفظ / إضافة وقت دوام
+    Route::post('/doctors/{id}/schedule', [DoctorScheduleController::class, 'storeWorkingHour'])
+        ->name('doctors.schedule.store');
+
+    // تعديل وقت دوام
+    Route::put('/doctors/{doctorId}/schedule/{scheduleId}', [DoctorScheduleController::class, 'updateWorkingHour'])
+        ->name('doctors.schedule.update');
+
+    // حذف وقت دوام
+    Route::delete('/doctors/{doctorId}/schedule/{scheduleId}', [DoctorScheduleController::class, 'destroyWorkingHour'])
+        ->name('doctors.schedule.destroy');
+
+    // إضافة يوم إجازة
+    Route::post('/doctors/{id}/day-offs', [DoctorScheduleController::class, 'storeDayOff'])
+        ->name('doctors.dayoffs.store');
+
+    // حذف يوم إجازة
+    Route::delete('/doctors/{doctorId}/day-offs/{dayOffId}', [DoctorScheduleController::class, 'destroyDayOff'])
+        ->name('doctors.dayoffs.destroy');
+});
         // Patients
 Route::get('/patients',                 [PatientController::class, 'index'])->name('patients.index');
 Route::get('/patients/create',          [PatientController::class, 'create'])->name('patients.create');

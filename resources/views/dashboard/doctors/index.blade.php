@@ -62,45 +62,62 @@
                   <span class="badge bg-danger">معطل</span>
                 @endif
               </td>
-              <td>
-                <div class="action-group">
-                    <a href="{{ route('doctors.show', encrypt($doctor->id)) }}"
-                       class="btn btn-info btn-sm action-btn">عرض</a>
+           <td>
+    <div class="action-group">
+        {{-- عرض --}}
+        <a href="{{ route('doctors.show', encrypt($doctor->id)) }}"
+           class="btn btn-info btn-sm action-btn">
+            عرض
+        </a>
 
-                    @can('doctor-edit')
-                    <a href="{{ route('doctors.edit', encrypt($doctor->id)) }}"
-                       class="btn btn-primary btn-sm action-btn">تعديل</a>
-                    @endcan
+        {{-- تعديل بيانات الطبيب --}}
+        @can('doctor-edit')
+        <a href="{{ route('doctors.edit', encrypt($doctor->id)) }}"
+           class="btn btn-primary btn-sm action-btn">
+            تعديل
+        </a>
+        @endcan
 
-                    @can('doctor-edit')
-                    <form action="{{ route('doctors.toggleStatus', encrypt($doctor->id)) }}"
-                          method="POST"
-                          class="d-inline toggle-status-form">
-                        @csrf
-                        <button type="button"
-                                class="btn btn-{{ $doctor->active ? 'warning' : 'success' }} btn-sm action-btn toggle-status-btn"
-                                data-name="{{ $doctor->full_name }}"
-                                data-status="{{ $doctor->active ? 'disable' : 'enable' }}">
-                            {{ $doctor->active ? 'تعطيل' : 'تفعيل' }}
-                        </button>
-                    </form>
-                    @endcan
+        {{-- إدارة دوام وإجازات الطبيب --}}
+        @can('doctor-schedule-manage')
+        <a href="{{ route('doctors.schedule.edit', encrypt($doctor->id)) }}"
+           class="btn btn-warning btn-sm action-btn">
+            <i class="fa fa-clock-o"></i> الدوام
+        </a>
+        @endcan
 
-                    @can('doctor-delete')
-                    <form action="{{ route('doctors.destroy', encrypt($doctor->id)) }}"
-                          method="POST"
-                          class="d-inline delete-form">
-                        @csrf
-                        @method('DELETE')
-                        <button type="button"
-                                class="btn btn-danger btn-sm action-btn delete-btn"
-                                data-name="{{ $doctor->full_name }}">
-                            حذف
-                        </button>
-                    </form>
-                    @endcan
-                </div>
-              </td>
+        {{-- تفعيل / تعطيل --}}
+        @can('doctor-edit')
+        <form action="{{ route('doctors.toggleStatus', encrypt($doctor->id)) }}"
+              method="POST"
+              class="d-inline toggle-status-form">
+            @csrf
+            <button type="button"
+                    class="btn btn-{{ $doctor->active ? 'warning' : 'success' }} btn-sm action-btn toggle-status-btn"
+                    data-name="{{ $doctor->full_name }}"
+                    data-status="{{ $doctor->active ? 'disable' : 'enable' }}">
+                {{ $doctor->active ? 'تعطيل' : 'تفعيل' }}
+            </button>
+        </form>
+        @endcan
+
+        {{-- حذف --}}
+        @can('doctor-delete')
+        <form action="{{ route('doctors.destroy', encrypt($doctor->id)) }}"
+              method="POST"
+              class="d-inline delete-form">
+            @csrf
+            @method('DELETE')
+            <button type="button"
+                    class="btn btn-danger btn-sm action-btn delete-btn"
+                    data-name="{{ $doctor->full_name }}">
+                حذف
+            </button>
+        </form>
+        @endcan
+    </div>
+</td>
+
             </tr>
             @empty
               <tr>

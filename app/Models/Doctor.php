@@ -37,4 +37,15 @@ class Doctor extends Model
     {
         return $this->hasMany(Appointment::class);
     }
+
+    public function workingHours()
+{
+    return $this->hasMany(\App\Models\DoctorWorkingHour::class, 'doctor_id');
+}
+
+public function dayOffs()
+{
+    return $this->hasMany(\App\Models\DoctorDayOff::class, 'doctor_id');
+}
+
 }

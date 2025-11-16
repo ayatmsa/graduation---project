@@ -122,14 +122,24 @@ class DoctorController extends Controller
         }
     }
 
-    public function show($id)
-    {
-        $doctor_id = decrypt($id);
+   public function show($id)
+{
+    $doctor_id = decrypt($id);
 
-        $doctor = Doctor::with(['user','specialty'])->findOrFail($doctor_id);
+    $doctor = Doctor::with([
+        'user',
+        'specialty',
+        'workingHours' => function ($q) {
+            $q->orderBy('weekday')->orderBy('start_time');
+        },
+        'dayOffs' => function ($q) {
+            $q->orderBy('off_date', 'desc');
+        },
+    ])->findOrFail($doctor_id);
 
-        return view('dashboard.doctors.show', compact('doctor'));
-    }
+    return view('dashboard.doctors.show', compact('doctor'));
+}
+
 
     /**
      * عرض فورم تعديل الطبيب + عرض بيانات اليوزر (مع قابلية تعديل الإيميل فقط)
