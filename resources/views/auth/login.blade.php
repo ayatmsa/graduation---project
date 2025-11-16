@@ -117,7 +117,7 @@
         <div class="auth-card">
             <div class="brand">
                 <img src="{{ asset('assets/images/logo.jpg') }}" alt="Logo">
-                <h1>{{ config('app.name','مصرف الأندلس') }}</h1>
+                <h1>{{ config('app.name','عيادة اليقين لطب وجراحة الاسنان') }}</h1>
             </div>
 
             <div class="frm-title">{{ __('login.Login') }}</div>
@@ -199,7 +199,7 @@
                     <span>تسجيل دخول</span> <i class="fa fa-arrow-circle-right"></i>
                 </button>
 
-                <div class="frm-footer">الأندلس © {{ now()->year }}.</div>
+                <div class="frm-footer">اليقين لطب وجراحة الاسنان© {{ now()->year }}.</div>
             </form>
         </div>
     </div>
