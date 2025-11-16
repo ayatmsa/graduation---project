@@ -9,7 +9,6 @@ use App\Models\DoctorDayOff;
 use App\Models\DoctorWorkingHour;
 use App\Models\Patient;
 use App\Models\Service;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -91,13 +90,43 @@ class AppointmentController extends Controller
     }
 
     /**
+     * تأكد إن الدكتور (لو رول doctor) يملك الموعد هذا.
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     */
+    private function ensureDoctorOwnsAppointment(Appointment $appointment): void
+    {
+        $user = Auth::user();
+
+        if ($user->hasRole('doctor')) {
+            $doctorId = $user->doctor?->id;
+            if (! $doctorId || $appointment->doctor_id != $doctorId) {
+                abort(403, 'غير مسموح لك بعرض أو تعديل هذا الموعد.');
+            }
+        }
+    }
+
+    /**
      * قائمة عامة لكل المواعيد.
+     * - الأدمن / الرسبشن: يشوفوا كل شيء
+     * - الدكتور: بس مواعيده هو
      */
     public function index(Request $request)
     {
         ActivityLogger::activity('عرض قائمة المواعيد العامة');
 
+        $user = Auth::user();
+
         $appointments = Appointment::with(['doctor','patient','service'])
+            ->when($user->hasRole('doctor'), function ($q) use ($user) {
+                $doctorId = $user->doctor?->id;
+                if ($doctorId) {
+                    $q->where('doctor_id', $doctorId);
+                } else {
+                    // لو هو دكتور ومافيش ريكورد doctor مربوط
+                    $q->whereRaw('1=0');
+                }
+            })
             ->orderBy('scheduled_at', 'DESC')
             ->paginate(10);
 
@@ -111,6 +140,8 @@ class AppointmentController extends Controller
      * - عرض بيانات المريض
      * - عرض مواعيده
      * - إضافة موعد جديد له
+     *
+     * لو المستخدم رول doctor → يشتغل بس على مرضاه هو.
      */
     public function manageByPatient(Request $request)
     {
@@ -118,17 +149,48 @@ class AppointmentController extends Controller
         $patient      = null;
         $appointments = collect();
 
-        $doctors  = Doctor::where('active', 1)->orderBy('full_name')->get();
+        $user = Auth::user();
+
+        // لو دكتور → نجيب الـ doctor_id
+        $doctorId = $user->hasRole('doctor')
+            ? $user->doctor?->id
+            : null;
+
+        // قائمة الأطباء في الفورم:
+        // - أدمن: كل الأطباء
+        // - دكتور: نفسه فقط
+        $doctorsQuery = Doctor::where('active', 1)->orderBy('full_name');
+
+        if ($doctorId && $user->hasRole('doctor')) {
+            $doctorsQuery->where('id', $doctorId);
+        }
+
+        $doctors  = $doctorsQuery->get();
         $services = Service::where('active', 1)->orderBy('name')->get();
 
         if ($query) {
-            $patient = Patient::where('full_name', 'like', "%{$query}%")
-                ->orWhere('phone', 'like', "%{$query}%")
-                ->first();
+
+            // نجيب المريض بالاسم أو الهاتف
+            $patientQuery = Patient::where(function ($q) use ($query) {
+                    $q->where('full_name', 'like', "%{$query}%")
+                      ->orWhere('phone', 'like', "%{$query}%");
+                });
+
+            // لو دكتور → لازم المريض يكون عنده مواعيد مع هذا الدكتور
+            if ($doctorId && $user->hasRole('doctor')) {
+                $patientQuery->whereHas('appointments', function ($q) use ($doctorId) {
+                    $q->where('doctor_id', $doctorId);
+                });
+            }
+
+            $patient = $patientQuery->first();
 
             if ($patient) {
                 $appointments = Appointment::with(['doctor','service'])
                     ->where('patient_id', $patient->id)
+                    ->when($doctorId && $user->hasRole('doctor'), function ($q) use ($doctorId) {
+                        $q->where('doctor_id', $doctorId);
+                    })
                     ->orderBy('scheduled_at', 'DESC')
                     ->get();
             }
@@ -143,16 +205,32 @@ class AppointmentController extends Controller
 
     /**
      * API: مواعيد الطبيب في هذا اليوم (لـ AJAX).
+     * - لو رول doctor → يتجاهل doctor_id من الريكوست ويستعمل نفسه.
+     * - لو أدمن / رسبشن → يستعمل doctor_id اللي في الريكوست.
      */
     public function doctorDaySchedule(Request $request)
     {
         $request->validate([
-            'doctor_id' => ['required', 'exists:doctors,id'],
-            'date'      => ['required', 'date'],
+            'doctor_id' => ['nullable','exists:doctors,id'],
+            'date'      => ['required','date'],
         ]);
 
-        $doctorId = $request->doctor_id;
-        $date     = Carbon::parse($request->date)->toDateString();
+        $user = Auth::user();
+        $date = Carbon::parse($request->date)->toDateString();
+
+        if ($user->hasRole('doctor')) {
+            // دايماً يستعمل doctor_id متاع نفسه ويتجاهل اللي جاي من الريكوست
+            $doctorId = $user->doctor?->id;
+        } else {
+            $doctorId = $request->doctor_id;
+        }
+
+        if (! $doctorId) {
+            return response()->json([
+                'success'      => true,
+                'appointments' => [],
+            ]);
+        }
 
         $appointments = Appointment::with('patient')
             ->where('doctor_id', $doctorId)
@@ -265,6 +343,9 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
 
+        $appointment = Appointment::findOrFail($appointment_id);
+        $this->ensureDoctorOwnsAppointment($appointment);
+
         $messages = [
             'cancel_reason.max' => 'سبب الإلغاء طويل أكثر من اللازم',
         ];
@@ -274,20 +355,19 @@ class AppointmentController extends Controller
         ], $messages);
 
         try {
-            DB::transaction(function () use ($appointment_id, $request) {
-                $appointment = Appointment::findOrFail($appointment_id);
+            DB::transaction(function () use ($appointment, $request) {
                 $appointment->status        = 'cancelled';
                 $appointment->cancel_reason = $request->cancel_reason ?: 'تم الإلغاء من قبل المستخدم.';
                 $appointment->save();
             });
 
             Alert::success('تم إلغاء الموعد بنجاح (الحالة: ملغى)');
-            ActivityLogger::activity($appointment_id . ': إلغاء موعد');
+            ActivityLogger::activity($appointment->id . ': إلغاء موعد');
             return back();
 
         } catch (\Exception $e) {
             Alert::warning($e->getMessage());
-            ActivityLogger::activity($appointment_id . ': فشل إلغاء موعد');
+            ActivityLogger::activity($appointment->id . ': فشل إلغاء موعد');
             return back();
         }
     }
@@ -300,8 +380,18 @@ class AppointmentController extends Controller
         $appointment_id = decrypt($id);
 
         $appointment = Appointment::with(['doctor','patient','service'])->findOrFail($appointment_id);
-        $doctors     = Doctor::where('active', 1)->orderBy('full_name')->get();
-        $services    = Service::where('active', 1)->orderBy('name')->get();
+        $this->ensureDoctorOwnsAppointment($appointment);
+
+        $user     = Auth::user();
+        $doctorsQ = Doctor::where('active', 1)->orderBy('full_name');
+
+        // لو دكتور → يشوف نفسه بس في قائمة الأطباء
+        if ($user->hasRole('doctor') && $user->doctor?->id) {
+            $doctorsQ->where('id', $user->doctor->id);
+        }
+
+        $doctors  = $doctorsQ->get();
+        $services = Service::where('active', 1)->orderBy('name')->get();
 
         ActivityLogger::activity($appointment_id . ': عرض صفحة تعديل موعد');
 
@@ -315,6 +405,8 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
         $appointment    = Appointment::findOrFail($appointment_id);
+
+        $this->ensureDoctorOwnsAppointment($appointment);
 
         $messages = [
             'doctor_id.required' => 'الرجاء اختيار الطبيب',
@@ -400,19 +492,21 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
 
+        $appointment = Appointment::findOrFail($appointment_id);
+        $this->ensureDoctorOwnsAppointment($appointment);
+
         try {
-            DB::transaction(function () use ($appointment_id) {
-                $appointment = Appointment::findOrFail($appointment_id);
+            DB::transaction(function () use ($appointment) {
                 $appointment->delete();
             });
 
             Alert::success('تم حذف الموعد نهائياً');
-            ActivityLogger::activity($appointment_id . ': حذف موعد نهائي');
+            ActivityLogger::activity($appointment->id . ': حذف موعد نهائي');
             return back();
 
         } catch (\Exception $e) {
             Alert::warning($e->getMessage());
-            ActivityLogger::activity($appointment_id . ': فشل حذف موعد نهائي');
+            ActivityLogger::activity($appointment->id . ': فشل حذف موعد نهائي');
             return back();
         }
     }
@@ -424,7 +518,10 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
 
-        $appointment = Appointment::with(['doctor','patient','service','creator'])->findOrFail($appointment_id);
+        $appointment = Appointment::with(['doctor','patient','service','creator'])
+            ->findOrFail($appointment_id);
+
+        $this->ensureDoctorOwnsAppointment($appointment);
 
         ActivityLogger::activity($appointment_id . ': عرض بيانات موعد');
 
