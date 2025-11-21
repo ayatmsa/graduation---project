@@ -45,13 +45,14 @@ class RoleSeeder extends Seeder
 
         // طبيب
         $doctor = Role::firstOrCreate(['name' => 'doctor']);
-        $doctor->syncPermissions([
-            'patient-list',
-            'medical-record-list','medical-record-create','medical-record-edit',
-            'dental-chart-view','dental-chart-update',
-            'appointment-list','doctor-schedule-manage',
-            'dashboard-view', // لو حابة تعطيه إحصائيات بسيطة لنفسه
-        ]);
+       $doctor->syncPermissions([
+    'patient-list',
+    'medical-record-list','medical-record-create','medical-record-edit',
+    'dental-chart-view','dental-chart-update',
+    'appointment-list','doctor-schedule-manage',
+    'dashboard-view',
+]);
+
 
         // موظف استقبال
         $receptionist = Role::firstOrCreate(['name' => 'receptionist']);
@@ -64,10 +65,11 @@ class RoleSeeder extends Seeder
 
         // ممرض/ة
         $nurse = Role::firstOrCreate(['name' => 'nurse']);
-        $nurse->syncPermissions([
-            'patient-list',
-            'medical-record-list','medical-record-create',
-            'appointment-list',
-        ]);
-    }
-}
+       $nurse->syncPermissions([
+    'patient-list',
+    'medical-record-list','medical-record-create',
+    'appointment-list',
+]);
+
+
+    }}

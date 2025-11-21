@@ -122,35 +122,54 @@ class PatientController extends Controller
         }
     }
 
-   public function show($id)
+public function show($id)
 {
     $patient_id = decrypt($id);
 
-    // نجيب المريض مع مواعيده (والدكتور + الخدمة)
+    // نجيب المريض مع علاقاته
     $patient = Patient::with([
         'appointments.doctor',
         'appointments.service',
+        'medicalRecords.doctor',
+        'medicalRecords.appointment',
+        'medicalRecords.procedures.service',
+        'attachments',
     ])->findOrFail($patient_id);
 
-    // دكتور؟ تأكد إنه من مرضاه
+    // نتأكد لو اليوزر دكتور إنه من مرضاه
     $this->ensureDoctorCanAccessPatient($patient);
 
-    // نجهز استعلام للمواعيد
+    $user = \Illuminate\Support\Facades\Auth::user();
+
+    // 🔹 المواعيد (بنفس منطقك القديم)
     $appointmentsQuery = $patient->appointments()
         ->with(['doctor','service'])
         ->orderBy('scheduled_at', 'DESC');
 
-    // لو اليوزر دكتور → نظهرله غير مواعيده مع المريض
-    $user = \Illuminate\Support\Facades\Auth::user();
+    // لو اليوزر دكتور → يشوف غير مواعيده مع المريض
     if ($user && $user->hasRole('doctor') && $user->doctor) {
         $appointmentsQuery->where('doctor_id', $user->doctor->id);
     }
 
     $appointments = $appointmentsQuery->get();
 
+    // 🔹 السجلات الطبية
+    $medicalRecordsQuery = $patient->medicalRecords()
+        ->with(['doctor','appointment','procedures.service'])
+        ->orderBy('created_at', 'DESC');
+
+    // نفس الفكرة: الدكتور يشوف غير سجلاته مع المريض
+    if ($user && $user->hasRole('doctor') && $user->doctor) {
+        $medicalRecordsQuery->where('doctor_id', $user->doctor->id);
+    }
+
+    $medicalRecords = $medicalRecordsQuery->get();
+
     ActivityLogger::activity($patient_id . ': عرض بيانات مريض');
-    return view('dashboard.patients.show', compact('patient','appointments'));
+
+    return view('dashboard.patients.show', compact('patient','appointments','medicalRecords'));
 }
+
 
 
     public function edit($id)

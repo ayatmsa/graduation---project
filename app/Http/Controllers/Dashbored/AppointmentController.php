@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\DoctorDayOff;
 use App\Models\DoctorWorkingHour;
+use App\Models\MedicalRecord;
 use App\Models\Patient;
 use App\Models\Service;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class AppointmentController extends Controller
      */
     private function ensureWithinDoctorSchedule(int $doctorId, string $scheduledAt, int $durationMinutes = 30): void
     {
-        $dt       = Carbon::parse($scheduledAt);   // 2025-11-15 10:30:00
+        $dt       = Carbon::parse($scheduledAt);   // مثال 2025-11-15 10:30:00
         $date     = $dt->toDateString();           // 2025-11-15
         $weekday  = $dt->dayOfWeek;                // 0-6 (الأحد = 0)
 
@@ -284,14 +285,14 @@ class AppointmentController extends Controller
                 $scheduled_at = $request->date . ' ' . $request->time . ':00';
                 $duration     = $request->duration_minutes ?: 30;
 
-                // ✅ أولاً: التأكد أن الموعد داخل دوام الطبيب وليس في يوم إجازة
+                // ✅ التأكد أن الموعد داخل دوام الطبيب وليس في يوم إجازة
                 $this->ensureWithinDoctorSchedule(
                     (int) $request->doctor_id,
                     $scheduled_at,
                     (int) $duration
                 );
 
-                // ✅ ثانياً: منع تداخل المواعيد لنفس الطبيب في نفس اليوم حسب المدة
+                // ✅ منع تداخل المواعيد لنفس الطبيب في نفس اليوم حسب المدة
                 $newStart = Carbon::parse($scheduled_at);
                 $newEnd   = (clone $newStart)->addMinutes($duration);
 
@@ -358,6 +359,7 @@ class AppointmentController extends Controller
             DB::transaction(function () use ($appointment, $request) {
                 $appointment->status        = 'cancelled';
                 $appointment->cancel_reason = $request->cancel_reason ?: 'تم الإلغاء من قبل المستخدم.';
+                $appointment->cancelled_by  = Auth::id();
                 $appointment->save();
             });
 
@@ -443,6 +445,15 @@ class AppointmentController extends Controller
                     );
                 }
 
+                // ✅ لو بيغيّر الحالة إلى "مكتمل" → لازم يكون فيه سجل طبي واحد على الأقل
+                if ($request->status === 'completed') {
+                    $hasRecord = MedicalRecord::where('appointment_id', $appointment->id)->exists();
+
+                    if (! $hasRecord) {
+                        throw new \Exception('لا يمكن تحويل الموعد إلى "مكتمل" بدون وجود سجل طبي مرتبط بهذا الموعد.');
+                    }
+                }
+
                 // ✅ منع تضارب مع مواعيد أخرى لنفس الطبيب (مع تجاهل الموعد الحالي)
                 $conflict = Appointment::where('doctor_id', $request->doctor_id)
                     ->whereDate('scheduled_at', $newStart->toDateString())
@@ -459,15 +470,28 @@ class AppointmentController extends Controller
                     throw new \Exception('لا يمكن حفظ التعديل: يوجد تداخل مع مواعيد أخرى لنفس الطبيب.');
                 }
 
+                // حفظ البيانات الأساسية
                 $appointment->doctor_id        = $request->doctor_id;
                 $appointment->service_id       = $request->service_id;
                 $appointment->scheduled_at     = $scheduled_at;
                 $appointment->duration_minutes = $duration;
                 $appointment->status           = $request->status;
-                $appointment->cancel_reason    = $request->status === 'cancelled'
-                                                ? $request->cancel_reason
-                                                : null;
                 $appointment->notes            = $request->notes;
+
+                // إعادة ضبط بيانات الإلغاء / عدم الحضور
+                $appointment->cancel_reason = null;
+                $appointment->cancelled_by  = null;
+
+                // لو ملغى أو لم يحضر → نخزّن السبب + المستخدم
+                if (in_array($request->status, ['cancelled','no_show'])) {
+                    $appointment->cancel_reason = $request->cancel_reason ?: (
+                        $request->status === 'cancelled'
+                            ? 'تم الإلغاء من قبل المستخدم.'
+                            : null
+                    );
+                    $appointment->cancelled_by  = Auth::id();
+                }
+
                 $appointment->save();
             });
 
@@ -518,7 +542,7 @@ class AppointmentController extends Controller
     {
         $appointment_id = decrypt($id);
 
-        $appointment = Appointment::with(['doctor','patient','service','creator'])
+        $appointment = Appointment::with(['doctor','patient','service','creator','canceller'])
             ->findOrFail($appointment_id);
 
         $this->ensureDoctorOwnsAppointment($appointment);

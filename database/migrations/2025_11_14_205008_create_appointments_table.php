@@ -28,11 +28,12 @@ return new class extends Migration {
                 'no_show',     // المريض ما حضرش
             ])->default('scheduled');
 
-            $table->string('cancel_reason', 255)->nullable(); // سبب الإلغاء (لو ملغى)
+            $table->string('cancel_reason', 255)->nullable(); // سبب الإلغاء / عدم الحضور
             $table->text('notes')->nullable();                // ملاحظات عن الزيارة
 
-            // المستخدم اللي حجز الموعد (موظف استقبال / دكتور / مدير)
-            $table->unsignedInteger('created_by')->nullable();
+            // المستخدمين
+            $table->unsignedInteger('created_by')->nullable();    // اللي حجز
+            $table->unsignedInteger('cancelled_by')->nullable(); // اللي لغى / سجّل no_show
 
             $table->timestamps();
 
@@ -53,9 +54,14 @@ return new class extends Migration {
                   ->references('id')->on('users')
                   ->onDelete('set null');
 
+            $table->foreign('cancelled_by')
+                  ->references('id')->on('users')
+                  ->onDelete('set null');
+
             // فهارس لتحسين البحث
             $table->index(['doctor_id','patient_id','scheduled_at']);
             $table->index('service_id');
+            $table->index('status');
         });
     }
 

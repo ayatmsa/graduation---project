@@ -64,9 +64,10 @@ class PermissionTableSeeder extends Seeder
                 'service-changestatus',
 
             // ===== Medical Records (السجلات الطبية) =====
-            'medical-record-list',
-            'medical-record-create',
-            'medical-record-edit',
+           'medical-record-list',
+'medical-record-create',
+'medical-record-edit',
+'medical-record-delete',
 
             // ===== Dental Chart (مخطط الأسنان) =====
             'dental-chart-view',

@@ -19,6 +19,7 @@ class Appointment extends Model
         'cancel_reason',
         'notes',
         'created_by',
+        'cancelled_by',
     ];
 
     protected $casts = [
@@ -40,8 +41,18 @@ class Appointment extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function canceller()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
     public function service()
     {
         return $this->belongsTo(Service::class, 'service_id');
+    }
+
+    public function medicalRecords()
+    {
+        return $this->hasMany(MedicalRecord::class);
     }
 }

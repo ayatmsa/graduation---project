@@ -32,6 +32,14 @@ class Patient extends Model
         return $this->hasMany(Appointment::class);
     }
 
-    // علاقات مستقبلية:
-    // appointments, visits, dentalCharts, medicalRecords ...
+
+public function medicalRecords()
+{
+    return $this->hasMany(MedicalRecord::class);
+}
+
+public function attachments()
+{
+    return $this->hasMany(PatientAttachment::class);
+}
 }

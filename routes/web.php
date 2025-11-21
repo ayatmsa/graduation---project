@@ -6,6 +6,7 @@ use App\Http\Controllers\Dashbored\AppointmentController;
 use App\Http\Controllers\Dashbored\DashboradController;
 use App\Http\Controllers\Dashbored\DoctorController;
 use App\Http\Controllers\Dashbored\DoctorScheduleController;
+use App\Http\Controllers\Dashbored\MedicalRecordController;
 use App\Http\Controllers\Dashbored\PatientController;
 use App\Http\Controllers\Dashbored\UserController;
 use App\Http\Controllers\Dashbored\RoleController;
@@ -127,8 +128,16 @@ Route::post('/patients/{id}/toggle-status', [PatientController::class, 'toggleSt
 
 
 
+Route::get('/medical-records',                     [MedicalRecordController::class, 'index'])->name('medical-records.index');
+Route::get('/medical-records/create',              [MedicalRecordController::class, 'create'])->name('medical-records.create');
+Route::post('/medical-records',                    [MedicalRecordController::class, 'store'])->name('medical-records.store');
 
+Route::get('/medical-records/{id}',                [MedicalRecordController::class, 'show'])->name('medical-records.show');
+Route::get('/medical-records/{id}/edit',           [MedicalRecordController::class, 'edit'])->name('medical-records.edit');
+Route::get('/medical-records/{id}/print',          [MedicalRecordController::class, 'print'])->name('medical-records.print');
 
+Route::put('/medical-records/{id}',                [MedicalRecordController::class, 'update'])->name('medical-records.update');
+Route::delete('/medical-records/{id}',             [MedicalRecordController::class, 'destroy'])->name('medical-records.destroy');
 
 // إدارة المواعيد حسب المريض (بحث + إضافة + عرض مواعيد)
 Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatient'])

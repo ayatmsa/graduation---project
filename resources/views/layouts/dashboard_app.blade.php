@@ -113,6 +113,15 @@
 </li>
 @endcanany
 
+@canany(['appointment-list','appointment-create','appointment-edit','appointment-delete'])
+    <li class="{{ Request::is('medical-records*') ? 'current' : '' }}">
+    <a class="waves-effect" href="{{ route('medical-records.index') }}">
+        <i class="menu-icon fa fa-file-medical"></i><span>إدارة السجلات الطبية</span>
+    </a>
+
+</li>
+@endcanany
+
         </ul>
     </div>
 </div>
