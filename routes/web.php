@@ -160,6 +160,8 @@ Route::post('/appointments/{id}/cancel',  [AppointmentController::class, 'cancel
 // إضافة موعد لمريض معيّن من شاشة إدارة المواعيد
 Route::post('/appointments/manage/{patient}', [AppointmentController::class, 'storeForPatient'])
     ->name('appointments.storeForPatient');
-
+Route::post('/appointments/{id}/status', [AppointmentController::class, 'quickStatus'])
+    ->name('appointments.quickStatus');
+    
 
 });

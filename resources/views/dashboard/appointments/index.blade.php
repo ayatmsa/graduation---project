@@ -59,6 +59,31 @@
                                 <div class="action-group">
                                     <a href="{{ route('appointments.show', encrypt($appointment->id)) }}"
                                        class="btn btn-info btn-sm action-btn">عرض</a>
+{{-- أزرار سريعة: كمّلي / لم يحضر --}}
+@can('appointment-edit')
+    @if($appointment->status !== 'completed')
+        <form action="{{ route('appointments.quickStatus', encrypt($appointment->id)) }}"
+              method="POST" class="d-inline quick-complete-form">
+            @csrf
+            <input type="hidden" name="status" value="completed">
+            <button type="button" class="btn btn-success btn-sm action-btn quick-complete-btn">
+                كمّلي
+            </button>
+        </form>
+    @endif
+
+    @if($appointment->status !== 'no_show')
+        <form action="{{ route('appointments.quickStatus', encrypt($appointment->id)) }}"
+              method="POST" class="d-inline quick-noshow-form">
+            @csrf
+            <input type="hidden" name="status" value="no_show">
+            <input type="hidden" name="reason" value="">
+            <button type="button" class="btn btn-default btn-sm action-btn quick-noshow-btn">
+                لم يحضر
+            </button>
+        </form>
+    @endif
+@endcan
 
                                     @can('appointment-edit')
                                         <a href="{{ route('appointments.edit', encrypt($appointment->id)) }}"
@@ -139,6 +164,50 @@ document.addEventListener('DOMContentLoaded',function(){
                 confirmButtonText:'نعم، حذف نهائي',cancelButtonText:'إلغاء',
                 confirmButtonColor:'#d33',cancelButtonColor:'#3085d6',reverseButtons:true
             }).then(r=>{ if(r.isConfirmed) form.submit(); });
+        });
+    });
+
+    document.querySelectorAll('.quick-complete-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+            e.preventDefault();
+            const form = btn.closest('form');
+
+            Swal.fire({
+                title: 'تحويل إلى مكتمل',
+                text: 'هل الزيارة تمت فعلاً ويوجد سجل طبي؟',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'نعم، كمّل',
+                cancelButtonText: 'رجوع',
+                confirmButtonColor: '#28a745',
+                cancelButtonColor: '#6c757d',
+            }).then(r => { if (r.isConfirmed) form.submit(); });
+        });
+    });
+
+    // لم يحضر
+    document.querySelectorAll('.quick-noshow-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+            e.preventDefault();
+            const form = btn.closest('form');
+            const reasonInput = form.querySelector('input[name="reason"]');
+
+            Swal.fire({
+                title: 'تحويل إلى لم يحضر',
+                text: 'اكتب سبب (اختياري):',
+                input: 'text',
+                inputPlaceholder: 'مثال: المريض لم يحضر/لم يرد على الاتصال',
+                showCancelButton: true,
+                confirmButtonText: 'تحويل',
+                cancelButtonText: 'رجوع',
+                confirmButtonColor: '#888',
+                cancelButtonColor: '#6c757d',
+            }).then(r => {
+                if (r.isConfirmed) {
+                    reasonInput.value = r.value || '';
+                    form.submit();
+                }
+            });
         });
     });
 });

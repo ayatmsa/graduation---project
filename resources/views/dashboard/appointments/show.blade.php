@@ -108,7 +108,7 @@
 
                     @if($appointment->canceller)
                         <div class="col-md-6" style="margin-top:15px;">
-                            <div class="row"><div class="col-xs-5"><strong>آخر من غيّر الحالة:</strong></div>
+                            <div class="row"><div class="col-xs-5"><strong>ألغاه:</strong></div>
                             <div class="col-xs-7">{{ $appointment->canceller->username ?? $appointment->canceller->name ?? '-' }}</div></div>
                         </div>
                     @endif

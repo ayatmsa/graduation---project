@@ -33,7 +33,7 @@ class AppointmentController extends Controller
 
         // تعديل موعد
         $this->middleware('permission:appointment-edit', [
-            'only' => ['edit','update']
+            'only' => ['edit','update','quickStatus']
         ]);
 
         // إلغاء موعد (تغيير الحالة إلى cancelled)
@@ -340,39 +340,81 @@ class AppointmentController extends Controller
     /**
      * إلغاء موعد (تغيير الحالة إلى cancelled فقط).
      */
-    public function cancel(Request $request, $id)
-    {
-        $appointment_id = decrypt($id);
+  public function cancel(Request $request, $id)
+{
+    $appointment_id = decrypt($id);
+    $appointment = Appointment::findOrFail($appointment_id);
+    $this->ensureDoctorOwnsAppointment($appointment);
 
-        $appointment = Appointment::findOrFail($appointment_id);
-        $this->ensureDoctorOwnsAppointment($appointment);
+    $this->validate($request, [
+        'cancel_reason' => ['nullable','string','max:255'],
+    ]);
 
-        $messages = [
-            'cancel_reason.max' => 'سبب الإلغاء طويل أكثر من اللازم',
-        ];
+    try {
+        DB::transaction(function () use ($appointment, $request) {
+            $appointment->status        = 'cancelled';
+            $appointment->cancel_reason = $request->cancel_reason ?: 'تم الإلغاء من قبل المستخدم.';
+            $appointment->cancelled_by  = Auth::id();
+            $appointment->save();
+        });
 
-        $this->validate($request, [
-            'cancel_reason' => ['nullable','string','max:255'],
-        ], $messages);
+        Alert::success('تم إلغاء الموعد (ملغى)');
+        ActivityLogger::activity($appointment->id . ': إلغاء موعد');
+        return back();
 
-        try {
-            DB::transaction(function () use ($appointment, $request) {
-                $appointment->status        = 'cancelled';
-                $appointment->cancel_reason = $request->cancel_reason ?: 'تم الإلغاء من قبل المستخدم.';
-                $appointment->cancelled_by  = Auth::id();
-                $appointment->save();
-            });
-
-            Alert::success('تم إلغاء الموعد بنجاح (الحالة: ملغى)');
-            ActivityLogger::activity($appointment->id . ': إلغاء موعد');
-            return back();
-
-        } catch (\Exception $e) {
-            Alert::warning($e->getMessage());
-            ActivityLogger::activity($appointment->id . ': فشل إلغاء موعد');
-            return back();
-        }
+    } catch (\Exception $e) {
+        Alert::warning($e->getMessage());
+        ActivityLogger::activity($appointment->id . ': فشل إلغاء موعد');
+        return back()->withInput();
     }
+}
+public function quickStatus(Request $request, $id)
+{
+    $appointment_id = decrypt($id);
+    $appointment    = Appointment::with('patient')->findOrFail($appointment_id);
+    $this->ensureDoctorOwnsAppointment($appointment);
+
+    $request->validate([
+        'status' => ['required','in:completed,no_show'],
+        'reason' => ['nullable','string','max:255'],
+    ]);
+
+    try {
+        DB::transaction(function () use ($request, $appointment) {
+            $newStatus = $request->status;
+
+            if ($newStatus === 'completed') {
+                // لازم سجل طبي مربوط
+                $hasRecord = \App\Models\MedicalRecord::where('appointment_id', $appointment->id)->exists();
+                if (! $hasRecord) {
+                    throw new \Exception('لا يمكن التحويل إلى "مكتمل" بدون سجل طبي مرتبط.');
+                }
+                $appointment->status        = 'completed';
+                $appointment->cancel_reason = null;
+                $appointment->cancelled_by  = null;
+            }
+
+            if ($newStatus === 'no_show') {
+                $appointment->status        = 'no_show';
+                $appointment->cancel_reason = $request->reason ?: 'تم التحويل إلى لم يحضر (زر سريع).';
+                $appointment->cancelled_by  = null; // هذا ليس إلغاء، مجرد لم يحضر
+            }
+
+            $appointment->save();
+        });
+
+        Alert::success('تم تحديث حالة الموعد.');
+        ActivityLogger::activity($appointment->id . ": تحديث سريع للحالة إلى {$request->status}");
+
+        // رجوع للصفحة السابقة
+        return back();
+
+    } catch (\Exception $e) {
+        Alert::warning($e->getMessage());
+        return back()->withInput();
+    }
+}
+
 
     /**
      * عرض شاشة تعديل الموعد.

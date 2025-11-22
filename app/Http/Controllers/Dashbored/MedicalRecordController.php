@@ -208,6 +208,7 @@ public function index(Request $request)
                 if ($record->appointment_id) {
                     $appointment = Appointment::find($record->appointment_id);
 
+                    
                     if ($appointment && $appointment->status !== 'cancelled') {
                         $appointment->status = 'completed';
                         $appointment->save();

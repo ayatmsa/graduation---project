@@ -55,4 +55,5 @@ class Appointment extends Model
     {
         return $this->hasMany(MedicalRecord::class);
     }
+    
 }
