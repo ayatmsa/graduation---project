@@ -146,6 +146,9 @@ Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatie
 // جلب مواعيد الطبيب في يوم معيّن (لـ AJAX)
 Route::get('/appointments/doctor-schedule', [AppointmentController::class, 'doctorDaySchedule'])
     ->name('appointments.doctorSchedule');
+    // مواعيد اليوم
+Route::get('/appointments/today', [AppointmentController::class, 'today'])
+    ->name('appointments.today');
 
 // قائمة عامة للمواعيد
 Route::get('/appointments',        [AppointmentController::class, 'index'])->name('appointments.index');
@@ -162,6 +165,7 @@ Route::post('/appointments/manage/{patient}', [AppointmentController::class, 'st
     ->name('appointments.storeForPatient');
 Route::post('/appointments/{id}/status', [AppointmentController::class, 'quickStatus'])
     ->name('appointments.quickStatus');
-    
+   
+
 
 });

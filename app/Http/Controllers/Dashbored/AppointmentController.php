@@ -23,7 +23,7 @@ class AppointmentController extends Controller
     {
         // عرض القوائم + التفاصيل + شاشة إدارة المواعيد حسب المريض + API جدول اليوم
         $this->middleware('permission:appointment-list', [
-            'only' => ['index','show','manageByPatient','doctorDaySchedule']
+            'only' => ['index','show','manageByPatient','doctorDaySchedule','today']
         ]);
 
         // إنشاء موعد
@@ -46,6 +46,33 @@ class AppointmentController extends Controller
             'only' => ['destroy']
         ]);
     }
+
+
+
+public function today(Request $request)
+{
+    ActivityLogger::activity('عرض مواعيد اليوم');
+
+    $user = Auth::user();
+    $today = Carbon::today(); // حسب timezone التطبيق
+
+    $appointments = Appointment::with(['doctor','patient','service'])
+        ->whereDate('scheduled_at', $today->toDateString())
+        ->when($user->hasRole('doctor'), function ($q) use ($user) {
+            // لو دكتور → يشوف مواعيده فقط
+            $doctorId = $user->doctor?->id;
+            if ($doctorId) {
+                $q->where('doctor_id', $doctorId);
+            } else {
+                $q->whereRaw('1=0');
+            }
+        })
+        ->orderBy('scheduled_at', 'ASC')
+        ->paginate(20);
+
+    return view('dashboard.appointments.today', compact('appointments'))
+        ->with('i', ($request->input('page', 1) - 1) * 20);
+}
 
     /**
      * التأكد أن الموعد داخل دوام الطبيب ومش في يوم إجازة.

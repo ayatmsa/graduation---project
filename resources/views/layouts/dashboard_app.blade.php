@@ -106,12 +106,28 @@
 </li>
 @endcanany
 @canany(['appointment-list','appointment-create','appointment-edit','appointment-delete'])
-<li class="{{ Request::is('appointments*') || Request::is('appointments/manage') ? 'current' : '' }}">
-    <a class="waves-effect" href="{{ route('appointments.manageByPatient') }}">
-        <i class="menu-icon fa fa-calendar"></i><span>إدارة المواعيد</span>
-    </a>
-</li>
+    {{-- إدارة المواعيد (قديمة) --}}
+    <li class="{{ Request::is('appointments/manage') ? 'current' : '' }}">
+        <a class="waves-effect" href="{{ route('appointments.manageByPatient') }}">
+            <i class="menu-icon fa fa-calendar"></i><span>إدارة المواعيد</span>
+        </a>
+    </li>
+
+    {{-- مواعيد اليوم (جديد) --}}
+    <li class="{{ Request::is('appointments/today') ? 'current' : '' }}">
+        <a class="waves-effect" href="{{ route('appointments.today') }}">
+            <i class="menu-icon fa fa-calendar-day"></i><span>مواعيد اليوم</span>
+        </a>
+    </li>
+
+    {{-- القائمة العامة إن حبيتي تضل --}}
+    <li class="{{ Request::routeIs('appointments.index') || Request::is('appointments') ? 'current' : '' }}">
+        <a class="waves-effect" href="{{ route('appointments.index') }}">
+            <i class="menu-icon fa fa-list"></i><span>قائمة المواعيد</span>
+        </a>
+    </li>
 @endcanany
+
 
 @canany(['appointment-list','appointment-create','appointment-edit','appointment-delete'])
     <li class="{{ Request::is('medical-records*') ? 'current' : '' }}">
