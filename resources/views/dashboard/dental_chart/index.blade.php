@@ -4,9 +4,6 @@
 
 @section('content')
 <style>
-  /* يخفي العناصر إلى أن يشتغل Alpine */
-  [x-cloak]{ display:none !important; }
-
   .dental-legend{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
   .legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px}
   .legend-color{width:14px;height:14px;border-radius:3px;border:1px solid #ddd}
@@ -17,10 +14,24 @@
 
   svg{width:100%;height:auto;max-width:980px;display:block;margin-inline:auto}
 
-  /* منع النطّة: ما فيش scale. نستخدم ظل خفيف فقط */
-  .tooth{cursor:pointer}
-  .tooth .tooth-shell{fill:#fff;stroke:#cbd5e1;stroke-width:1;transition:filter .12s ease, stroke-width .12s ease}
-  .tooth:hover .tooth-shell{ filter:drop-shadow(0 1px 2px rgba(0,0,0,.08)); stroke-width:1.6 }
+  /* السن ثابت: بدون أي تحريك/تكبير على :hover */
+  .tooth{
+    cursor:pointer;
+    transform-box: fill-box;
+    transform-origin:center;
+    transition: filter .15s ease, opacity .15s ease; /* بدون transition على transform */
+  }
+  .tooth-outline{ fill:#fff; stroke:#cbd5e1; stroke-width:1; vector-effect:non-scaling-stroke }
+  .tooth-fill{ transition: filter .15s ease }
+
+  /* إبراز ثابت بدون حركة */
+  .tooth:hover .tooth-outline{
+    stroke:#334155; /* أغمق شوية */
+    stroke-width:1.2; /* ما يتغيّرش بصريًا مع non-scaling-stroke */
+  }
+  .tooth:hover .tooth-fill{
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,.20));
+  }
 
   .gum{fill:#ffe8e8;stroke:#f2b8b8}
 
@@ -32,16 +43,21 @@
   .history-item{font-size:12px;border-bottom:1px dashed #eee;padding:6px 0}
   .history-item:last-child{border-bottom:none}
 
-  /* Tooltip عائم */
-  .tip{
-    position:fixed; z-index:1000; background:#111; color:#fff; padding:6px 8px;
-    border-radius:6px; font-size:12px; line-height:1; pointer-events:none; white-space:nowrap
+  /* أشرطة الحالة داخل السن */
+  .status-badge{ vector-effect:non-scaling-stroke }
+
+  /* Tooltip */
+  .tooth-tip{
+    position:fixed;z-index:1000;pointer-events:none;
+    background:#111;color:#fff;border-radius:8px;padding:10px 12px;
+    box-shadow:0 10px 20px rgba(0,0,0,.25);max-width:280px;font-size:12px;line-height:1.35
   }
+  .tooth-tip .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
 </style>
 
 @php
   $user = auth()->user();
-  $isDoctor  = $user?->hasRole('doctor');
+  $isDoctor = $user?->hasRole('doctor');
   $canCreate = $user?->can('medical-record-create');
   $canDelete = $user?->can('medical-record-delete');
 @endphp
@@ -97,10 +113,8 @@
           }
         @endphp
 
-        {{-- لثة علوي --}}
         <path class="gum" d="{{ pathFromPoints($gumPts) }}" />
 
-        {{-- أسنان 1..16 --}}
         @for($i=0; $i<$count; $i++)
           @php
             $toothNum = $i + 1;
@@ -111,12 +125,12 @@
             $deg = rad2deg(M_PI/2 - $th) * 0.35;
           @endphp
           <g id="tooth-{{ $toothNum }}" class="tooth"
+             @click="openTooth({{ $toothNum }})"
              @mouseenter="showTipFor({{ $toothNum }})"
              @mousemove="moveTip($event)"
              @mouseleave="hideTip()"
-             @click="openTooth({{ $toothNum }})"
              transform="translate({{ $x }}, {{ $y }}) rotate({{ $deg }}) translate({{ -$w/2 }}, {{ -$h/2 }})">
-            <rect class="tooth-shell" width="{{ $w }}" height="{{ $h }}" rx="{{ $rxCorner }}"></rect>
+            <rect class="tooth-outline" width="{{ $w }}" height="{{ $h }}" rx="{{ $rxCorner }}"></rect>
             <rect class="tooth-fill" x="2" y="2" width="{{ $w-4 }}" height="{{ $h-4 }}" rx="{{ max(0,$rxCorner-2) }}" fill="#E5E7EB"></rect>
             <text x="{{ $w/2 }}" y="{{ $h + 14 }}" text-anchor="middle" font-size="11" fill="#444">{{ $toothNum }}</text>
           </g>
@@ -129,9 +143,7 @@
       <div class="svg-title">الفك السفلي (17 → 32)</div>
       <svg viewBox="0 0 1000 260" xmlns="http://www.w3.org/2000/svg">
         @php
-          $cx = 500;  $rx = 400;  $ry = 90;
-          $cyLower = 110; $count = 16;
-
+          $cyLower = 110;
           $anglesLower = [];
           for ($i=0; $i<$count; $i++) { $anglesLower[] = M_PI - ($i * (M_PI/($count-1))); }
 
@@ -143,10 +155,8 @@
           }
         @endphp
 
-        {{-- لثة سفلي --}}
         <path class="gum" d="{{ pathFromPoints($gumPtsL) }}" />
 
-        {{-- أسنان 17..32 --}}
         @for($i=0; $i<$count; $i++)
           @php
             $toothNum = 17 + $i;
@@ -157,12 +167,12 @@
             $deg = rad2deg(-M_PI/2 + $th) * 0.35;
           @endphp
           <g id="tooth-{{ $toothNum }}" class="tooth"
+             @click="openTooth({{ $toothNum }})"
              @mouseenter="showTipFor({{ $toothNum }})"
              @mousemove="moveTip($event)"
              @mouseleave="hideTip()"
-             @click="openTooth({{ $toothNum }})"
              transform="translate({{ $x }}, {{ $y }}) rotate({{ $deg }}) translate({{ -$w/2 }}, {{ -$h/2 }})">
-            <rect class="tooth-shell" width="{{ $w }}" height="{{ $h }}" rx="{{ $rxCorner }}"></rect>
+            <rect class="tooth-outline" width="{{ $w }}" height="{{ $h }}" rx="{{ $rxCorner }}"></rect>
             <rect class="tooth-fill" x="2" y="2" width="{{ $w-4 }}" height="{{ $h-4 }}" rx="{{ max(0,$rxCorner-2) }}" fill="#E5E7EB"></rect>
             <text x="{{ $w/2 }}" y="{{ -6 }}" text-anchor="middle" font-size="11" fill="#444">{{ $toothNum }}</text>
           </g>
@@ -173,28 +183,46 @@
 
   {{-- Tooltip --}}
   <template x-if="tip.show">
-    <div class="tip" x-cloak :style="`left:${tip.x}px;top:${tip.y}px`" x-text="tip.text"></div>
+    <div class="tooth-tip" :style="`left:${tip.x}px; top:${tip.y}px`">
+      <div style="margin-bottom:6px"><b>السن #<span x-text="tip.tooth"></span></b></div>
+
+      <template x-if="(tip.items||[]).length">
+        <div>
+          <template x-for="(it,idx) in tip.items" :key="it.id">
+            <div style="margin-bottom:6px">
+              <span class="dot" :style="`background:${colors[it.status]||'#999'}`"></span>
+              <b x-text="statusLabel(it.status)"></b>
+              <div><small><b>الخدمة:</b> <span x-text="it.service || '-'"></span></small></div>
+              <div><small><b>السطح:</b> <span x-text="it.surface || '-'"></span></small></div>
+              <div><small class="text-muted" x-text="it.created_at"></small></div>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <template x-if="!(tip.items||[]).length">
+        <div><small class="text-muted">لا يوجد تاريخ للإجراءات.</small></div>
+      </template>
+    </div>
   </template>
 
   {{-- المودال --}}
-  <div x-show="show" x-cloak class="modal-mask">
+  <div x-show="show" class="modal-mask" style="display:none">
     <div class="modal-card">
       <div class="modal-head">
         <h5 class="m-0">تفاصيل السن: <span x-text="currentTooth"></span></h5>
         <button class="modal-close" @click="show=false">&times;</button>
       </div>
 
-      {{-- تنبيه القراءة فقط لو مافيش صلاحية إنشاء --}}
       @cannot('medical-record-create')
         <div class="alert alert-info py-2" style="font-size:12px">
           🔒 عرض تاريخ الإجراءات فقط — لا تملك صلاحية إضافة إجراء جديد.
         </div>
       @endcannot
 
-      {{-- التاريخ --}}
       <template x-if="teeth[currentTooth]">
         <div class="mb-3">
-          <p class="mb-2">الحالة الحالية: <b x-text="teeth[currentTooth].label"></b></p>
+          <p class="mb-2">الحالة الحالية: <b x-text="statusLabel(teeth[currentTooth].status)"></b></p>
           <div class="history-box">
             <template x-if="teeth[currentTooth].history.length === 0">
               <p class="text-muted m-0" style="font-size:12px">لا يوجد تاريخ للإجراءات.</p>
@@ -204,7 +232,7 @@
                 <div>
                   <div><b>الخدمة:</b> <span x-text="item.service || '-'"></span></div>
                   <div><b>السطح:</b> <span x-text="item.surface || '-'"></span></div>
-                  <div><b>الحالة:</b> <span x-text="item.status"></span></div>
+                  <div><b>الحالة:</b> <span x-text="statusLabel(item.status)"></span></div>
                   <div><b>ملاحظة:</b> <span x-text="item.notes || '-'"></span></div>
                   <div class="text-muted" x-text="item.created_at"></div>
                 </div>
@@ -221,11 +249,9 @@
         </div>
       </template>
 
-      {{-- فورم الإضافة (حسب الصلاحية) --}}
       @can('medical-record-create')
       <form @submit.prevent="saveProcedure">
         <div class="row g-2">
-          {{-- اختيار الطبيب يظهر فقط لو المستخدم مش دكتور --}}
           @unless($isDoctor)
           <div class="col-md-6">
             <label class="form-label" style="font-size:12px">الطبيب</label>
@@ -284,19 +310,32 @@
 @endsection
 
 @push('scripts')
-{{-- لو Alpine مش محمّل في الـlayout، نحمله هنا --}}
+{{-- AlpineJS (لو مش محمّل في الـ layout) --}}
 <script src="https://unpkg.com/alpinejs" defer></script>
+@endpush
 
+@push('scripts')
 <script>
 function dentalChartSvg(fetchUrl, storeUrl, canCreate = false, canDelete = false, isDoctor = false){
   return {
     fetchUrl, storeUrl, canCreate, canDelete, isDoctor,
     teeth:{}, show:false, currentTooth:null,
-    tip:{ show:false, text:'', x:0, y:0 },
     form:{ service_id:'', tooth_surface:'', status:'planned', notes:'', doctor_id:'' },
     colors:{
       clear:'#E5E7EB', done:'#10B981', planned:'#3B82F6',
       in_progress:'#F59E0B', needs_treatment:'#EF4444', cancelled:'#9CA3AF'
+    },
+    tip:{ show:false, x:0, y:0, tooth:null, items:[] },
+
+    statusLabel(s){
+      switch(s){
+        case 'done': return 'منجز/نظيف 🟢';
+        case 'planned': return 'حشوة/خطة 🔵';
+        case 'in_progress': return 'قيد العلاج 🟡';
+        case 'needs_treatment': return 'يحتاج علاج 🔴';
+        case 'cancelled': return 'ملغي ⚪';
+        default: return 'لا إجراء';
+      }
     },
 
     async init(){ await this.load(); this.paint(); },
@@ -309,21 +348,62 @@ function dentalChartSvg(fetchUrl, storeUrl, canCreate = false, canDelete = false
       }catch(e){ console.error(e); }
     },
 
+    /* تلوين الخلفية حسب آخر حالة + شرائط ألوان للحالات المختلفة (بدون تحريك) */
     paint(){
       for(let i=1;i<=32;i++){
-        const fill = document.querySelector('#tooth-'+i+' .tooth-fill');
-        if(!fill) continue;
-        const t = this.teeth[i] || {status:'clear'};
-        fill.setAttribute('fill', this.colors[t.status] || this.colors.clear);
+        const g = document.getElementById('tooth-'+i);
+        if(!g) continue;
+
+        const fill = g.querySelector('.tooth-fill');
+        const t = this.teeth[i] || {status:'clear', history:[]};
+        fill?.setAttribute('fill', this.colors[t.status] || this.colors.clear);
+
+        // امسح الشرائط القديمة
+        g.querySelectorAll('.status-badge').forEach(n => n.remove());
+
+        // حالات فريدة من التاريخ (أحدث → أقدم)
+        const uniq = [];
+        const seen = new Set();
+        (t.history||[]).forEach(h => {
+          if(!seen.has(h.status)){
+            seen.add(h.status);
+            uniq.push(h.status);
+          }
+        });
+
+        // ارسم حتى 4 شرائط من أعلى السن لأسفل
+        const max = Math.min(uniq.length, 4);
+        if(max > 0){
+          const W = 34, H = 48;
+          const pad = 2, barH = 4, gap = 2;
+          for(let k=0;k<max;k++){
+            const y = pad + k*(barH+gap);
+            const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+            rect.setAttribute('x', pad);
+            rect.setAttribute('y', y);
+            rect.setAttribute('width', W - pad*2);
+            rect.setAttribute('height', barH);
+            rect.setAttribute('rx', 2);
+            rect.setAttribute('class','status-badge');
+            rect.setAttribute('fill', this.colors[uniq[k]] || '#999');
+            g.appendChild(rect);
+          }
+        }
       }
     },
 
+    /* Tooltip ثابت */
     showTipFor(n){
-      const t = this.teeth[n] || {label:'لا إجراء'};
-      this.tip.text = `السن ${n} — ${t.label || 'لا إجراء'}`;
+      this.tip.tooth = n;
+      const t = this.teeth[n];
+      this.tip.items = (t && t.history) ? t.history.slice(0,5) : [];
       this.tip.show = true;
     },
-    moveTip(e){ this.tip.x = e.clientX + 12; this.tip.y = e.clientY + 12; },
+    moveTip(evt){
+      const pad = 14;
+      this.tip.x = evt.clientX + pad;
+      this.tip.y = evt.clientY + pad;
+    },
     hideTip(){ this.tip.show = false; },
 
     openTooth(n){
@@ -333,8 +413,14 @@ function dentalChartSvg(fetchUrl, storeUrl, canCreate = false, canDelete = false
     },
 
     async saveProcedure(){
-      if(!this.canCreate){ alert('لا تملك صلاحية إضافة إجراء.'); return; }
-      if(!this.isDoctor && !this.form.doctor_id){ alert('الرجاء اختيار الطبيب قبل الحفظ.'); return; }
+      if(!this.canCreate){
+        alert('لا تملك صلاحية إضافة إجراء.');
+        return;
+      }
+      if(!this.isDoctor && !this.form.doctor_id){
+        alert('الرجاء اختيار الطبيب قبل الحفظ.');
+        return;
+      }
 
       const fd=new FormData();
       fd.append('tooth_number', this.currentTooth);
@@ -357,7 +443,10 @@ function dentalChartSvg(fetchUrl, storeUrl, canCreate = false, canDelete = false
     },
 
     async removeProcedure(id){
-      if(!this.canDelete){ alert('لا تملك صلاحية حذف إجراء.'); return; }
+      if(!this.canDelete){
+        alert('لا تملك صلاحية حذف إجراء.');
+        return;
+      }
       if(!confirm('متأكدة من حذف هذا الإجراء؟')) return;
       try{
         const res = await fetch('{{ url('/api/dental-procedures') }}/'+id, {

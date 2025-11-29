@@ -172,21 +172,17 @@ Route::post('/appointments/{id}/status', [AppointmentController::class, 'quickSt
 
     // صفحة مخطط الأسنان
     Route::get('/patients/{id}/dental-chart', [DentalChartController::class, 'index'])
-        ->name('patients.dentalChart')
-        ->middleware('permission:medical-record-list');
+        ->name('patients.dentalChart');
 
     // API: بيانات حالة الأسنان (1..32)
     Route::get('/api/patients/{id}/dental-chart', [DentalChartController::class, 'chartData'])
-        ->name('api.patients.dentalChart')
-        ->middleware('permission:medical-record-list');
+        ->name('api.patients.dentalChart');
 
     // API: إضافة إجراء
     Route::post('/api/patients/{id}/dental-procedures', [DentalChartController::class, 'storeProcedure'])
-        ->name('api.patients.dentalProcedures.store')
-        ->middleware('permission:medical-record-create');
+        ->name('api.patients.dentalProcedures.store');
 
     // API: حذف إجراء
     Route::delete('/api/dental-procedures/{procedure}', [DentalChartController::class, 'destroyProcedure'])
-        ->name('api.dentalProcedures.destroy')
-        ->middleware('permission:medical-record-delete');
+        ->name('api.dentalProcedures.destroy');
 });
