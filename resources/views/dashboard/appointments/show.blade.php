@@ -17,6 +17,12 @@
         <a class="btn btn-primary" href="{{ route('appointments.index') }}">
             الرجوع لقائمة المواعيد
         </a>
+@can('medical-record-list')
+<a class="btn btn-outline-primary"
+   href="{{ route('patients.dentalChart', encrypt($appointment->patient->id)) }}">
+   🦷 مخطط الأسنان
+</a>
+@endcan
 
         @can('appointment-edit')
             <a class="btn btn-info" href="{{ route('appointments.edit', encrypt($appointment->id)) }}">

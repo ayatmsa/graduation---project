@@ -26,8 +26,13 @@ return new class extends Migration {
 
             
 
-            $table->enum('status', ['planned', 'in_progress', 'done', 'cancelled'])
-                  ->default('done');
+              $table->enum('status', [
+                'planned',
+                'in_progress',
+                'done',
+                'needs_treatment',
+                'cancelled',
+            ])->default('planned')->change();
 
             $table->decimal('amount', 10, 2)->nullable();
             $table->decimal('discount', 10, 2)->default(0);

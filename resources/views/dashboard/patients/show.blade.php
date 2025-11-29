@@ -10,6 +10,13 @@
                 <i class="fa fa-pencil"></i> تعديل
             </a>
         @endcan
+        @can('medical-record-list')
+<a class="btn btn-outline-primary"
+   href="{{ route('patients.dentalChart', encrypt($patient->id)) }}">
+   🦷 مخطط الأسنان
+</a>
+@endcan
+
     </div>
 </div>
 

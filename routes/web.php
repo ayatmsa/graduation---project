@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashbored\AppointmentController;
 use App\Http\Controllers\Dashbored\DashboradController;
+use App\Http\Controllers\Dashbored\DentalChartController;
 use App\Http\Controllers\Dashbored\DoctorController;
 use App\Http\Controllers\Dashbored\DoctorScheduleController;
 use App\Http\Controllers\Dashbored\MedicalRecordController;
@@ -168,4 +169,24 @@ Route::post('/appointments/{id}/status', [AppointmentController::class, 'quickSt
    
 
 
+
+    // صفحة مخطط الأسنان
+    Route::get('/patients/{id}/dental-chart', [DentalChartController::class, 'index'])
+        ->name('patients.dentalChart')
+        ->middleware('permission:medical-record-list');
+
+    // API: بيانات حالة الأسنان (1..32)
+    Route::get('/api/patients/{id}/dental-chart', [DentalChartController::class, 'chartData'])
+        ->name('api.patients.dentalChart')
+        ->middleware('permission:medical-record-list');
+
+    // API: إضافة إجراء
+    Route::post('/api/patients/{id}/dental-procedures', [DentalChartController::class, 'storeProcedure'])
+        ->name('api.patients.dentalProcedures.store')
+        ->middleware('permission:medical-record-create');
+
+    // API: حذف إجراء
+    Route::delete('/api/dental-procedures/{procedure}', [DentalChartController::class, 'destroyProcedure'])
+        ->name('api.dentalProcedures.destroy')
+        ->middleware('permission:medical-record-delete');
 });

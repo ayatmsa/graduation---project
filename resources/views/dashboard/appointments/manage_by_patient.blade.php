@@ -13,6 +13,16 @@
         <a class="btn btn-primary" href="{{ route('appointments.index') }}">
             <i class="fa fa-list"></i> قائمة المواعيد العامة
         </a>
+
+        {{-- زر مخطط الأسنان أعلى الصفحة (يظهر فقط إذا فيه مريض محدد) --}}
+        @if(isset($patient) && $patient)
+            @can('medical-record-list')
+            <a class="btn btn-outline-primary" style="margin-inline-start:6px"
+               href="{{ route('patients.dentalChart', encrypt($patient->id)) }}">
+               🦷 مخطط الأسنان
+            </a>
+            @endcan
+        @endif
     </div>
 </div>
 <br><br>
@@ -57,6 +67,17 @@
         <div class="col-lg-10 col-xs-12">
             <div class="box-content card">
                 <h3 class="box-title"><i class="fa fa-user"></i> بيانات المريض</h3>
+
+                {{-- زر مخطط الأسنان داخل كرت بيانات المريض --}}
+                <div class="text-right" style="margin:8px 0 4px;">
+                    @can('medical-record-list')
+                    <a class="btn btn-outline-primary"
+                       href="{{ route('patients.dentalChart', encrypt($patient->id)) }}">
+                       🦷 مخطط الأسنان
+                    </a>
+                    @endcan
+                </div>
+
                 <div class="card-content">
                     <div class="row">
                         <div class="col-md-6">
@@ -272,6 +293,14 @@
                                                             حذف نهائي
                                                         </button>
                                                     </form>
+                                                @endcan
+
+                                                {{-- (اختياري) زر مختصر لفتح مخطط الأسنان من جدول المواعيد --}}
+                                                @can('medical-record-list')
+                                                    <a href="{{ route('patients.dentalChart', encrypt($patient->id)) }}"
+                                                       class="btn btn-outline-primary btn-sm action-btn">
+                                                       🦷 مخطط
+                                                    </a>
                                                 @endcan
                                             </div>
                                         </td>

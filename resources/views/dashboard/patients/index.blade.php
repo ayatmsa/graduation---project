@@ -78,8 +78,17 @@
                                     <span class="badge bg-danger">معطل</span>
                                 @endif
                             </td>
+                            
                             <td>
+
                                 <div class="action-group">
+                                    @can('medical-record-list')
+<a class="btn btn-sm btn-outline-primary"
+   href="{{ route('patients.dentalChart', encrypt($patient->id)) }}">
+   🦷 مخطط
+</a>
+@endcan
+
                                     <a href="{{ route('patients.show', encrypt($patient->id)) }}"
                                        class="btn btn-info btn-sm action-btn">عرض</a>
 

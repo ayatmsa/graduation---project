@@ -20,34 +20,29 @@
     <link href="{{ asset('assets/styles/style-rtl.min.css') }}" rel="stylesheet">
 
     <style>
-        /* إخفاء القوائم الفرعية افتراضيًا */
         .sub-menu { display: none; }
-
-        /* لما القسم مفتوح */
         .has-sub.open > .sub-menu { display: block; }
-
-        /* تدوير السهم */
         .has-sub > a .submenu-caret { transition: transform .2s ease; }
         .has-sub.open > a .submenu-caret { transform: rotate(-90deg); }
     </style>
+
+    {{-- ✅ أي سكربتات/ستايلات خاصة بالصفحات تنحقن هنا قبل Alpine --}}
+    @stack('head')
+
+    {{-- ✅ Alpine يجب أن يحمَّل بعد @stack('head') --}}
+    <script src="https://unpkg.com/alpinejs" defer></script>
 </head>
 <body>
 @include('sweetalert::alert')
 
 @php
     use Illuminate\Support\Facades\Request;
-
-    // حالات تفعيل قسم "المواعيد"
     $todayActive  = Request::is('appointments/today');
     $manageActive = Request::is('appointments/manage') || Request::routeIs('appointments.manageByPatient');
     $indexActive  = Request::routeIs('appointments.index') || Request::is('appointments');
-
     $appointmentsSectionActive =
-        $todayActive ||
-        $manageActive ||
-        $indexActive ||
-        Request::routeIs('appointments.show') ||
-        Request::routeIs('appointments.edit');
+        $todayActive || $manageActive || $indexActive ||
+        Request::routeIs('appointments.show') || Request::routeIs('appointments.edit');
 @endphp
 
 <div class="main-menu">
@@ -85,15 +80,12 @@
     <div class="content">
         <div class="navigation">
             <ul class="menu js__accordion">
-
-                {{-- الرئيسية --}}
                 <li class="{{ Request::is('home') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('home') }}">
                         <i class="menu-icon fa fa-home"></i><span>الرئيسية</span>
                     </a>
                 </li>
 
-                {{-- إدارة المستخدمين --}}
                 @canany(['user-list','user-create','user-edit','user-delete','user-changestatus'])
                 <li class="{{ Request::is('users*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('users.index') }}">
@@ -102,7 +94,6 @@
                 </li>
                 @endcanany
 
-                {{-- إدارة الصلاحيات --}}
                 @canany(['role-list','role-create','role-edit','role-delete'])
                 <li class="{{ Request::is('roles*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('roles.index') }}">
@@ -111,7 +102,6 @@
                 </li>
                 @endcanany
 
-                {{-- إدارة التخصصات الطبية --}}
                 @canany(['specialty-list','specialty-create','specialty-edit','specialty-delete','specialty-changestatus'])
                 <li class="{{ Request::is('specialties*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('specialties.index') }}">
@@ -120,7 +110,6 @@
                 </li>
                 @endcanany
 
-                {{-- إدارة الخدمات --}}
                 @canany(['service-list','service-create','service-edit','service-delete'])
                 <li class="{{ Request::is('services*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('services.index') }}">
@@ -129,7 +118,6 @@
                 </li>
                 @endcanany
 
-                {{-- إدارة الأطباء --}}
                 @canany(['doctor-list','doctor-create','doctor-edit','doctor-delete','doctor-changestatus'])
                 <li class="{{ Request::is('doctors*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('doctors.index') }}">
@@ -138,7 +126,6 @@
                 </li>
                 @endcanany
 
-                {{-- إدارة المرضى --}}
                 @canany(['patient-list','patient-create','patient-edit','patient-delete','patient-changestatus'])
                 <li class="{{ Request::is('patients*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('patients.index') }}">
@@ -147,7 +134,6 @@
                 </li>
                 @endcanany
 
-                {{-- إدارة المواعيد (قائمة فرعية) --}}
                 @canany(['appointment-list','appointment-create','appointment-edit','appointment-delete'])
                 <li class="has-sub {{ $appointmentsSectionActive ? 'open active' : '' }}" data-menu="appointments">
                     <a href="javascript:void(0)" class="waves-effect">
@@ -163,14 +149,12 @@
                                 <span>مواعيد اليوم</span>
                             </a>
                         </li>
-
                         <li class="{{ $manageActive ? 'current' : '' }}">
                             <a class="waves-effect" href="{{ route('appointments.manageByPatient') }}">
                                 <i class="menu-icon fa fa-user-md"></i>
                                 <span>إدارة المواعيد</span>
                             </a>
                         </li>
-
                         <li class="{{ $indexActive ? 'current' : '' }}">
                             <a class="waves-effect" href="{{ route('appointments.index') }}">
                                 <i class="menu-icon fa fa-list"></i>
@@ -181,7 +165,6 @@
                 </li>
                 @endcanany
 
-                {{-- السجلات الطبية --}}
                 @canany(['medical-record-list','medical-record-create','medical-record-edit','medical-record-delete'])
                 <li class="{{ Request::is('medical-records*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('medical-records.index') }}">
@@ -189,7 +172,6 @@
                     </a>
                 </li>
                 @endcanany
-
             </ul>
         </div>
     </div>
@@ -201,9 +183,7 @@
         <h1 class="page-title">@yield('title')</h1>
     </div>
     <div class="pull-right">
-        <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
-            @csrf
-        </form>
+        <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">@csrf</form>
         <a href="#" class="ico-item fa fa-power-off js__logout"
            onclick="event.preventDefault(); document.getElementById('logout-form').submit();"></a>
     </div>
@@ -239,31 +219,23 @@
 <script src="{{ asset('assets/scripts/fullcalendar.init.js') }}"></script>
 <script src="{{ asset('assets/scripts/main.min.js') }}"></script>
 
-{{-- سكربت المنيو (بعد تحميل jQuery) --}}
 <script>
 jQuery(function ($) {
-    // فتح/قفل الأقسام ذات القائمة الفرعية
     $(document).on('click', '.main-menu li.has-sub > a', function (e) {
-        e.preventDefault();
-        e.stopImmediatePropagation(); // يمنع تعارض هاندلرات القالب
-
+        e.preventDefault(); e.stopImmediatePropagation();
         const $parent  = $(this).parent('li.has-sub');
         const $submenu = $parent.children('.sub-menu');
-
-        // أكورديون: أغلق باقي الأقسام المفتوحة في نفس المستوى
         $parent.siblings('.has-sub.open')
             .removeClass('open active')
             .children('.sub-menu').stop(true, true).slideUp(180);
-
-        // بدّل حالة الحالي
         $parent.toggleClass('open active');
         $submenu.stop(true, true).slideToggle(180);
     });
-
-    // عند تحميل الصفحة: لو السيرفر محدّد القسم مفتوح (active) خليه ظاهر
     $('li.has-sub.open > .sub-menu').show();
 });
 </script>
 
+{{-- ✅ سكربتات خاصة تُدفع من الصفحات (بعد باقي السكربتات) --}}
+@stack('scripts')
 </body>
 </html>
