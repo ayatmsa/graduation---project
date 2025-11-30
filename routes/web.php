@@ -13,6 +13,7 @@ use App\Http\Controllers\Dashbored\UserController;
 use App\Http\Controllers\Dashbored\RoleController;
 use App\Http\Controllers\Dashbored\ServiceController;
 use App\Http\Controllers\Dashbored\SpecialtyController;
+use App\Http\Controllers\Dashbored\VisitController;
 
 Auth::routes();
 
@@ -185,4 +186,16 @@ Route::post('/appointments/{id}/status', [AppointmentController::class, 'quickSt
     // API: حذف إجراء
     Route::delete('/api/dental-procedures/{procedure}', [DentalChartController::class, 'destroyProcedure'])
         ->name('api.dentalProcedures.destroy');
+
+
+        // routes/web.php
+
+Route::prefix('visits')->name('visits.')->group(function () {
+    Route::get('/',                 [VisitController::class,'index'])->name('index');
+    Route::get('/{id}',             [VisitController::class,'show'])->name('show');
+    Route::post('/start/{apptId}',  [VisitController::class,'startFromAppointment'])->name('startFromAppointment');
+    Route::post('/walk-in',         [VisitController::class,'storeWalkIn'])->name('walkin');
+    Route::post('/{id}/close',      [VisitController::class,'close'])->name('close');
+});
+
 });

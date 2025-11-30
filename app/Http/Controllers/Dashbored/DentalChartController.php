@@ -24,25 +24,22 @@ class DentalChartController extends Controller
         $this->middleware('permission:medical-record-delete', ['only' => ['destroyProcedure']]);
     }
 
-    /** صفحة مخطط الأسنان لمريض معيّن */
-   public function index($id)
-{
-    $patient   = Patient::findOrFail(decrypt($id));
-    $services  = Service::where('active',1)->orderBy('name')->get();
+    /** صفحة مخطط الأسنان */
+    public function index($id)
+    {
+        $patient   = Patient::findOrFail(decrypt($id));
+        $services  = Service::where('active',1)->orderBy('name')->get();
 
-    // أطباء مفعّلين للاختيار في المودال
-    $doctors   = \App\Models\Doctor::where('active',1)
-                    ->orderBy('full_name')
-                    ->get(['id','full_name']);
+        $doctors   = \App\Models\Doctor::where('active',1)
+                        ->orderBy('full_name')
+                        ->get(['id','full_name']);
 
-    // هل اليوزر الحالي مربوط بدكتور؟
-    $isDoctor  = auth()->user()->doctor?->id ? true : false;
+        $isDoctor  = auth()->user()->doctor?->id ? true : false;
 
-    return view('dashboard.dental_chart.index', compact('patient','services','doctors','isDoctor'));
-}
+        return view('dashboard.dental_chart.index', compact('patient','services','doctors','isDoctor'));
+    }
 
-
-    /** API: ترجيع حالة الأسنان 1..32 */
+    /** API: بيانات المخطط */
     public function chartData($id)
     {
         $patient = Patient::findOrFail(decrypt($id));
@@ -52,7 +49,6 @@ class DentalChartController extends Controller
             ->orderBy('created_at','desc')
             ->get();
 
-        // الحالة الافتراضية لكل سن
         $teeth = [];
         foreach (range(1,32) as $n) {
             $teeth[(string)$n] = [
@@ -63,7 +59,6 @@ class DentalChartController extends Controller
             ];
         }
 
-        // تعبئة حالة كل سن وأرشيفه
         foreach ($procedures as $p) {
             $tooth = (string) $p->tooth_number;
             if (!isset($teeth[$tooth])) continue;
@@ -91,34 +86,52 @@ class DentalChartController extends Controller
         return response()->json(['success'=>true,'teeth'=>$teeth]);
     }
 
-    /** API: إضافة إجراء لسن معيّن */
+    /** API: إضافة إجراء */
     public function storeProcedure(Request $request, $id)
     {
         $patient = Patient::findOrFail(decrypt($id));
+        $user    = Auth::user();
+        $isDoctor= (bool)$user->doctor?->id;
 
-        $this->validate($request, [
+        $rules = [
             'tooth_number'  => ['required','in:'.implode(',', range(1,32))],
             'tooth_surface' => ['nullable','string','max:20'],
             'service_id'    => ['nullable','exists:services,id'],
             'status'        => ['required','in:planned,in_progress,done,cancelled,needs_treatment'],
             'notes'         => ['nullable','string'],
             'appointment_id'=> ['nullable','exists:appointments,id'],
-    'doctor_id'     => ['nullable','exists:doctors,id','not_in:0'],
-        ], [
+            'visit_id'      => ['nullable','exists:visits,id'],
+        ];
+        if(!$isDoctor){
+            $rules['doctor_id'] = ['required','exists:doctors,id','not_in:0'];
+        } else {
+            // لو دكتور: قفلي أي doctor_id جاي من الواجهة
+            $request->merge(['doctor_id' => $user->doctor->id]);
+        }
+
+        $validated = $request->validate($rules, [
             'tooth_number.required' => 'اختاري رقم السن',
             'status.required'       => 'اختاري الحالة',
+            'doctor_id.required'    => 'اختاري الطبيب',
         ]);
 
         try {
-            DB::transaction(function () use ($request, $patient) {
-                $user     = Auth::user();
+            DB::transaction(function () use ($request, $patient, $user) {
                 $doctorId = $user->doctor?->id ?? $request->integer('doctor_id');
 
-                // إنشاء سجل طبي سريع من نوع dental
+                // (اختياري) تأكد الزيارة مفتوحة
+                if ($request->filled('visit_id')) {
+                    $visit = \App\Models\Visit::findOrFail($request->integer('visit_id'));
+                    if (method_exists($visit, 'isClosed') && $visit->isClosed()) {
+                        abort(422, 'الزيارة ليست مفتوحة');
+                    }
+                }
+
                 $record = MedicalRecord::create([
                     'patient_id'      => $patient->id,
                     'doctor_id'       => $doctorId,
                     'appointment_id'  => $request->integer('appointment_id') ?: null,
+                    'visit_id'        => $request->integer('visit_id') ?: null,
                     'record_type'     => 'dental',
                     'notes'           => $request->notes,
                     'created_by'      => $user->id,
@@ -146,7 +159,7 @@ class DentalChartController extends Controller
         }
     }
 
-    /** API: حذف إجراء من تاريخ سن */
+    /** API: حذف إجراء */
     public function destroyProcedure($procedureId)
     {
         try {
@@ -164,7 +177,6 @@ class DentalChartController extends Controller
         }
     }
 
-    /** خريطة الحالات → اللون + التسمية */
     private function statusMap(string $status): array
     {
         return match ($status) {

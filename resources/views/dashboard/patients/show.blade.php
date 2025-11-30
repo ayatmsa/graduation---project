@@ -16,7 +16,20 @@
    🦷 مخطط الأسنان
 </a>
 @endcan
-
+@can('visit-create')
+<form method="POST" action="{{ route('visits.walkin') }}" class="d-flex gap-2">
+  @csrf
+  <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+  <select name="doctor_id" class="form-control form-control-sm" required>
+    <option value="">اختر الطبيب</option>
+    @foreach(\App\Models\Doctor::where('active',1)->orderBy('full_name')->get(['id','full_name']) as $d)
+      <option value="{{ $d->id }}">{{ $d->full_name }}</option>
+    @endforeach
+  </select>
+  <input type="text" name="notes" class="form-control form-control-sm" placeholder="ملاحظة (اختياري)">
+  <button class="btn btn-primary btn-sm">زيارة طارئة</button>
+</form>
+@endcan
     </div>
 </div>
 

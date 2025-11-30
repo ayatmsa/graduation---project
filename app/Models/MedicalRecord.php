@@ -43,4 +43,11 @@ class MedicalRecord extends Model
     {
         return $this->hasMany(PatientAttachment::class);
     }
+
+public function visit()
+{
+    return $this->belongsTo(\App\Models\Visit::class, 'visit_id');
+}
+
+
 }

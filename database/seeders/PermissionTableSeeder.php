@@ -69,6 +69,11 @@ class PermissionTableSeeder extends Seeder
 'medical-record-edit',
 'medical-record-delete',
 
+// ===== Visits (الزيارات) =====
+            'visit-list',
+            'visit-create', 
+            'visit-close',
+            
             // ===== Dental Chart (مخطط الأسنان) =====
             'dental-chart-view',
             'dental-chart-update',

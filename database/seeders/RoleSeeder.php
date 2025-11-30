@@ -41,6 +41,7 @@ class RoleSeeder extends Seeder
             'dashboard-view','report-view',
 
             'contact-message-list','notification-send',
+            'visit-list','visit-create','visit-close',
         ]);
 
         // طبيب
@@ -51,6 +52,7 @@ class RoleSeeder extends Seeder
     'dental-chart-view','dental-chart-update',
     'appointment-list','doctor-schedule-manage',
     'dashboard-view',
+    'visit-list','visit-create','visit-close',
 ]);
 
 
@@ -61,6 +63,7 @@ class RoleSeeder extends Seeder
             'appointment-list','appointment-create','appointment-edit','appointment-cancel',
             'contact-message-list',
             'notification-send',
+            'visit-list','visit-create','visit-close',
         ]);
 
         // ممرض/ة

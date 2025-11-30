@@ -23,6 +23,12 @@
    🦷 مخطط الأسنان
 </a>
 @endcan
+@can('visit-create')
+<form method="POST" action="{{ route('visits.startFromAppointment', $appointment->id) }}" class="d-inline">
+  @csrf
+  <button class="btn btn-success btn-sm">بدء الزيارة</button>
+</form>
+@endcan
 
         @can('appointment-edit')
             <a class="btn btn-info" href="{{ route('appointments.edit', encrypt($appointment->id)) }}">

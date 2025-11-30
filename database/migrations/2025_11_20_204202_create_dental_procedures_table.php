@@ -10,29 +10,30 @@ return new class extends Migration {
         Schema::create('dental_procedures', function (Blueprint $table) {
             $table->id();
 
+            // هذي تفترض medical_records.id = BIGINT (استُخدم $table->id() في medical_records)
             $table->foreignId('medical_record_id')
-                  ->constrained()
+                  ->constrained('medical_records')
                   ->cascadeOnDelete();
 
             $table->string('tooth_number', 10);
             $table->string('tooth_surface', 20)->nullable();
 
+            // تأكدي أن services.id نوعه يطابق هذا العمود
+            // لو services.id = increments() (INT) فهذا مناسب.
+            // لو services.id = bigIncrements()، بدّليه إلى unsignedBigInteger + FK.
+            $table->unsignedInteger('service_id');
+            $table->foreign('service_id')
+                  ->references('id')->on('services')
+                  ->cascadeOnDelete();
 
-              $table->unsignedInteger('service_id');
-    $table->foreign('service_id')
-          ->references( 'id')
-          ->on('services')
-          ->onDelete('cascade');
-
-            
-
-              $table->enum('status', [
+            // بدون change() أثناء الإنشاء
+            $table->enum('status', [
                 'planned',
                 'in_progress',
                 'done',
                 'needs_treatment',
                 'cancelled',
-            ])->default('planned')->change();
+            ])->default('planned');
 
             $table->decimal('amount', 10, 2)->nullable();
             $table->decimal('discount', 10, 2)->default(0);
