@@ -1,5 +1,4 @@
 @extends('layouts.dashboard_app')
-
 @section('title', 'مخطط الأسنان - ' . $patient->full_name)
 
 @section('content')
@@ -8,14 +7,13 @@
   $isDoctor  = $user?->hasRole('doctor');
   $canCreate = $user?->can('medical-record-create');
   $canDelete = $user?->can('medical-record-delete');
-  $visitId   = request('visit_id'); // لو جاية من شاشة الزيارة
+  $visitId   = request('visit_id');
 @endphp
 
 <style>
   .dental-legend{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
   .legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px}
   .legend-color{width:14px;height:14px;border-radius:3px;border:1px solid #ddd}
-
   .jaw-wrap{display:flex;flex-direction:column;gap:24px}
   .svg-card{background:#fff;border:1px solid #e8e8e8;border-radius:12px;padding:16px}
   .svg-title{font-weight:700;margin-bottom:8px;color:#444}
@@ -73,10 +71,8 @@
       <svg viewBox="0 0 1000 260">
         @php
           $cx = 500; $rx = 400; $ry = 90; $cyUpper = 150; $count = 16;
-          $anglesUpper = [];
-          for ($i=0; $i<$count; $i++) { $anglesUpper[] = M_PI - ($i * (M_PI/($count-1))); }
-          $gumPts = [];
-          foreach ($anglesUpper as $th) { $gumPts[] = [$cx + $rx*cos($th), $cyUpper - $ry*sin($th)]; }
+          $anglesUpper = []; for ($i=0; $i<$count; $i++) { $anglesUpper[] = M_PI - ($i * (M_PI/($count-1))); }
+          $gumPts = []; foreach ($anglesUpper as $th) { $gumPts[] = [$cx + $rx*cos($th), $cyUpper - $ry*sin($th)]; }
           function pathFromPoints($pts){ if(count($pts)<2) return ''; $d='M '.$pts[0][0].','.$pts[0][1].' '; for($i=1;$i<count($pts);$i++){ $d.='L '.$pts[$i][0].','.$pts[$i][1].' '; } return $d; }
         @endphp
         <path class="gum" d="{{ pathFromPoints($gumPts) }}" />
@@ -105,8 +101,7 @@
         @php
           $cyLower = 110; $anglesLower = [];
           for ($i=0; $i<$count; $i++) { $anglesLower[] = M_PI - ($i * (M_PI/($count-1))); }
-          $gumPtsL = [];
-          foreach ($anglesLower as $th) { $gumPtsL[] = [$cx + $rx*cos($th), $cyLower + $ry*sin($th)]; }
+          $gumPtsL = []; foreach ($anglesLower as $th) { $gumPtsL[] = [$cx + $rx*cos($th), $cyLower + $ry*sin($th)]; }
         @endphp
         <path class="gum" d="{{ pathFromPoints($gumPtsL) }}" />
         @for($i=0; $i<$count; $i++)
@@ -206,7 +201,7 @@
           </div>
           @endunless
 
-          <div class="col-md-{{ $isDoctor ? '6' : '6' }}">
+          <div class="col-md-6">
             <label class="form-label" style="font-size:12px">الخدمة</label>
             <select x-model="form.service_id" class="form-control form-control-sm">
               <option value="">— اختر —</option>
@@ -284,8 +279,9 @@ function dentalChartSvg(fetchUrl, storeUrl, canCreate=false, canDelete=false, is
         const fill = g.querySelector('.tooth-fill');
         const t = this.teeth[i] || {status:'clear', history:[]};
         fill?.setAttribute('fill', this.colors[t.status] || this.colors.clear);
-        g.querySelectorAll('.status-badge').forEach(n => n.remove());
 
+        // badges
+        g.querySelectorAll('.status-badge').forEach(n => n.remove());
         const uniq=[]; const seen=new Set();
         (t.history||[]).forEach(h=>{ if(!seen.has(h.status)){ seen.add(h.status); uniq.push(h.status); }});
         const max = Math.min(uniq.length, 4);
@@ -316,7 +312,9 @@ function dentalChartSvg(fetchUrl, storeUrl, canCreate=false, canDelete=false, is
     moveTip(evt){ const pad=14; this.tip.x = evt.clientX + pad; this.tip.y = evt.clientY + pad; },
     hideTip(){ this.tip.show = false; },
 
-    openTooth(n){ this.currentTooth = n; this.show = true;
+    openTooth(n){
+      this.currentTooth = n;
+      this.show = true;
       this.form = { service_id:'', tooth_surface:'', status:'planned', notes:'', doctor_id:'' };
     },
 
@@ -331,7 +329,7 @@ function dentalChartSvg(fetchUrl, storeUrl, canCreate=false, canDelete=false, is
       fd.append('status', this.form.status);
       if(this.form.notes)        fd.append('notes', this.form.notes);
       if(!this.isDoctor)         fd.append('doctor_id', this.form.doctor_id);
-      if(this.visitId)           fd.append('visit_id', this.visitId); // تمرير الزيارة لو موجودة
+      if(this.visitId)           fd.append('visit_id', this.visitId);
 
       try{
         const res = await fetch(this.storeUrl, { method:'POST', headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}, body:fd });

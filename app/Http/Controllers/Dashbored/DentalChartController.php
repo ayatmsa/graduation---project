@@ -7,10 +7,10 @@ use App\Models\Patient;
 use App\Models\Service;
 use App\Models\MedicalRecord;
 use App\Models\DentalProcedure;
+use App\Models\Visit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RealRashid\SweetAlert\Facades\Alert;
 use jeremykenedy\LaravelLogger\App\Http\Traits\ActivityLogger;
 
 class DentalChartController extends Controller
@@ -27,14 +27,10 @@ class DentalChartController extends Controller
     /** صفحة مخطط الأسنان */
     public function index($id)
     {
-        $patient   = Patient::findOrFail(decrypt($id));
-        $services  = Service::where('active',1)->orderBy('name')->get();
-
-        $doctors   = \App\Models\Doctor::where('active',1)
-                        ->orderBy('full_name')
-                        ->get(['id','full_name']);
-
-        $isDoctor  = auth()->user()->doctor?->id ? true : false;
+        $patient  = Patient::findOrFail(decrypt($id));
+        $services = Service::where('active',1)->orderBy('name')->get();
+        $doctors  = \App\Models\Doctor::where('active',1)->orderBy('full_name')->get(['id','full_name']);
+        $isDoctor = auth()->user()->doctor?->id ? true : false;
 
         return view('dashboard.dental_chart.index', compact('patient','services','doctors','isDoctor'));
     }
@@ -49,6 +45,7 @@ class DentalChartController extends Controller
             ->orderBy('created_at','desc')
             ->get();
 
+        // الحالة الافتراضية
         $teeth = [];
         foreach (range(1,32) as $n) {
             $teeth[(string)$n] = [
@@ -60,7 +57,7 @@ class DentalChartController extends Controller
         }
 
         foreach ($procedures as $p) {
-            $tooth = (string) $p->tooth_number;
+            $tooth = (string)$p->tooth_number;
             if (!isset($teeth[$tooth])) continue;
 
             $map = $this->statusMap($p->status ?? 'done');
@@ -91,7 +88,7 @@ class DentalChartController extends Controller
     {
         $patient = Patient::findOrFail(decrypt($id));
         $user    = Auth::user();
-        $isDoctor= (bool)$user->doctor?->id;
+        $isDoctor = (bool)$user->doctor?->id;
 
         $rules = [
             'tooth_number'  => ['required','in:'.implode(',', range(1,32))],
@@ -102,11 +99,10 @@ class DentalChartController extends Controller
             'appointment_id'=> ['nullable','exists:appointments,id'],
             'visit_id'      => ['nullable','exists:visits,id'],
         ];
-        if(!$isDoctor){
+        if (!$isDoctor) {
             $rules['doctor_id'] = ['required','exists:doctors,id','not_in:0'];
         } else {
-            // لو دكتور: قفلي أي doctor_id جاي من الواجهة
-            $request->merge(['doctor_id' => $user->doctor->id]);
+            $request->merge(['doctor_id' => $user->doctor->id]); // حماية لو أتى من الواجهة
         }
 
         $validated = $request->validate($rules, [
@@ -119,10 +115,10 @@ class DentalChartController extends Controller
             DB::transaction(function () use ($request, $patient, $user) {
                 $doctorId = $user->doctor?->id ?? $request->integer('doctor_id');
 
-                // (اختياري) تأكد الزيارة مفتوحة
+                // (اختياري) تأكّد من حالة الزيارة لو ممرّرة
                 if ($request->filled('visit_id')) {
-                    $visit = \App\Models\Visit::findOrFail($request->integer('visit_id'));
-                    if (method_exists($visit, 'isClosed') && $visit->isClosed()) {
+                    $visit = Visit::findOrFail($request->integer('visit_id'));
+                    if ($visit->isClosed()) {
                         abort(422, 'الزيارة ليست مفتوحة');
                     }
                 }
@@ -153,7 +149,7 @@ class DentalChartController extends Controller
             ActivityLogger::activity("إضافة إجراء سن للمريض ID={$patient->id}");
             return response()->json(['success'=>true]);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             ActivityLogger::activity("فشل إضافة إجراء سن للمريض ID={$patient->id}: ".$e->getMessage());
             return response()->json(['success'=>false,'message'=>$e->getMessage()], 422);
         }
@@ -171,7 +167,7 @@ class DentalChartController extends Controller
             ActivityLogger::activity("حذف إجراء سن ID={$procedureId}");
             return response()->json(['success'=>true]);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             ActivityLogger::activity("فشل حذف إجراء سن ID={$procedureId}: ".$e->getMessage());
             return response()->json(['success'=>false,'message'=>$e->getMessage()], 422);
         }
