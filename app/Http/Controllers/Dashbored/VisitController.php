@@ -19,12 +19,44 @@ class VisitController extends Controller
     /** قائمة الزيارات */
     public function index(Request $request)
     {
-        $visits = Visit::with(['patient','doctor','appointment'])
-            ->when($request->status, fn($q)=>$q->where('status',$request->status))
-            ->latest()
-            ->paginate(20);
+        $user = Auth::user();
 
-        return view('dashboard.visits.index', compact('visits'));
+        // نجيب doctor_id للمستخدم لو كان دكتور
+        $doctorId = null;
+        if ($user->hasRole('doctor')) {
+            // الأولوية لعمود users.doctor_id إن وُجد
+            $doctorId = $user->doctor_id ?? null;
+
+            // لو مافيش، نجرب الربط doctors.user_id
+            if (!$doctorId) {
+                $doctorId = Doctor::where('user_id', $user->id)->value('id');
+            }
+        }
+
+        $visits = Visit::with(['patient','doctor','appointment'])
+            // دكتور: زياراته فقط
+            ->when($doctorId, fn($q) => $q->where('doctor_id', $doctorId))
+
+            // فلتر الحالة
+            ->when(
+                $request->filled('status') && in_array($request->status, ['open','closed','cancelled'], true),
+                fn($q)   => $q->where('status', $request->status)
+            )
+
+            // بحث باسم المريض
+            ->when($request->filled('q'), function ($q) use ($request) {
+                $term = trim($request->q);
+                $q->whereHas('patient', fn($qq) => $qq->where('full_name', 'like', "%{$term}%"));
+            })
+
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        // علشان الـ Blade يعرف إذا العرض مُقيّد لطبيب
+        $isDoctorScoped = (bool) $doctorId;
+
+        return view('dashboard.visits.index', compact('visits', 'isDoctorScoped'));
     }
 
     /** عرض زيارة */
