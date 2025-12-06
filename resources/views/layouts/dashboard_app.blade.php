@@ -185,12 +185,20 @@
                 </li>
                 @endcanany
 
+                
                 @canany(['medical-record-list','medical-record-create','medical-record-edit','medical-record-delete'])
                 <li class="{{ Request::is('medical-records*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('medical-records.index') }}">
                         <i class="menu-icon fa fa-file-medical"></i><span>إدارة السجلات الطبية</span>
                     </a>
                 </li>
+                @endcanany
+
+                @canany(['visit-list','visit-create','visit-close'])
+                <li class="{{ Request::is('visitws*') ? 'current' : '' }}">
+                    <a class="waves-effect" href="{{ route('visits.index') }}">
+                        <i class="menu-icon fa fa-notes-medical"></i><span>إدارة الزيارات</span>
+                    </a>
                 @endcanany
             </ul>
         </div>

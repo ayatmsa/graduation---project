@@ -30,7 +30,7 @@ class RoleSeeder extends Seeder
 
             'patient-list','patient-create','patient-edit','patient-delete','patient-files-upload',
 
-            'appointment-list','appointment-create','appointment-edit','appointment-cancel',
+            'appointment-list','appointment-create','appointment-edit','appointment-cancel','report-appointments',
 
             'service-list','service-create','service-edit','service-delete',
 
@@ -50,7 +50,7 @@ class RoleSeeder extends Seeder
     'patient-list',
     'medical-record-list','medical-record-create','medical-record-edit',
     'dental-chart-view','dental-chart-update',
-    'appointment-list','doctor-schedule-manage',
+    'appointment-list','doctor-schedule-manage','report-appointments',
     'dashboard-view',
     'visit-list','visit-create','visit-close',
 ]);
@@ -60,7 +60,7 @@ class RoleSeeder extends Seeder
         $receptionist = Role::firstOrCreate(['name' => 'receptionist']);
         $receptionist->syncPermissions([
             'patient-list','patient-create',
-            'appointment-list','appointment-create','appointment-edit','appointment-cancel',
+            'appointment-list','appointment-create','appointment-edit','appointment-cancel','report-appointments',
             'contact-message-list',
             'notification-send',
             'visit-list','visit-create','visit-close',

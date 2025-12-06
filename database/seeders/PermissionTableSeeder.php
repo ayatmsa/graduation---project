@@ -55,6 +55,7 @@ class PermissionTableSeeder extends Seeder
             'appointment-create',
             'appointment-edit',
             'appointment-cancel',
+            'report-appointments',
 
             // ===== Services (الخدمات والعلاجات) =====
             'service-list',

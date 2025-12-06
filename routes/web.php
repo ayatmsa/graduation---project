@@ -14,6 +14,7 @@ use App\Http\Controllers\Dashbored\RoleController;
 use App\Http\Controllers\Dashbored\ServiceController;
 use App\Http\Controllers\Dashbored\SpecialtyController;
 use App\Http\Controllers\Dashbored\VisitController;
+use App\Http\Controllers\Reports\AppointmentReportController;
 
 Auth::routes();
 
@@ -141,33 +142,39 @@ Route::get('/medical-records/{id}/print',          [MedicalRecordController::cla
 Route::put('/medical-records/{id}',                [MedicalRecordController::class, 'update'])->name('medical-records.update');
 Route::delete('/medical-records/{id}',             [MedicalRecordController::class, 'destroy'])->name('medical-records.destroy');
 
-// إدارة المواعيد حسب المريض (بحث + إضافة + عرض مواعيد)
-Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatient'])
-    ->name('appointments.manageByPatient');
 
-// جلب مواعيد الطبيب في يوم معيّن (لـ AJAX)
-Route::get('/appointments/doctor-schedule', [AppointmentController::class, 'doctorDaySchedule'])
-    ->name('appointments.doctorSchedule');
-    // مواعيد اليوم
-Route::get('/appointments/today', [AppointmentController::class, 'today'])
-    ->name('appointments.today');
+// ثابتة قبل الديناميكي
+Route::get('/appointments/calendar', [AppointmentController::class, 'calendarView'])
+    ->name('appointments.calendar');
 
-// قائمة عامة للمواعيد
-Route::get('/appointments',        [AppointmentController::class, 'index'])->name('appointments.index');
+Route::get('/api/appointments/calendar', [AppointmentController::class, 'calendar'])
+    ->name('appointments.calendar.api');
 
-// تعديل / عرض / حذف / إلغاء
-Route::get('/appointments/{id}',          [AppointmentController::class, 'show'])->name('appointments.show');
-Route::get('/appointments/{id}/edit',     [AppointmentController::class, 'edit'])->name('appointments.edit');
-Route::put('/appointments/{id}',          [AppointmentController::class, 'update'])->name('appointments.update');
-Route::delete('/appointments/{id}',       [AppointmentController::class, 'destroy'])->name('appointments.destroy');
-Route::post('/appointments/{id}/cancel',  [AppointmentController::class, 'cancel'])->name('appointments.cancel');
+// باقي مسارات المواعيد…
+Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatient'])->name('appointments.manageByPatient');
+Route::post('/appointments/manage/{patientId}', 
+    [AppointmentController::class, 'storeForPatient']
+)->name('appointments.storeForPatient');
 
-// إضافة موعد لمريض معيّن من شاشة إدارة المواعيد
-Route::post('/appointments/manage/{patient}', [AppointmentController::class, 'storeForPatient'])
-    ->name('appointments.storeForPatient');
-Route::post('/appointments/{id}/status', [AppointmentController::class, 'quickStatus'])
-    ->name('appointments.quickStatus');
-   
+
+
+Route::get('/appointments/doctor-schedule', [AppointmentController::class, 'doctorDaySchedule'])->name('appointments.doctorSchedule');
+Route::get('/appointments/today', [AppointmentController::class, 'today'])->name('appointments.today');
+Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+
+// ديناميكي (بعد الثابتة) + قيد بسيط
+$encIdRegex = '[A-Za-z0-9_\-=%]+'; 
+Route::get('/appointments/{id}', [AppointmentController::class, 'show'])->where('id',$encIdRegex)->name('appointments.show');
+Route::get('/appointments/{id}/edit', [AppointmentController::class, 'edit'])->where('id',$encIdRegex)->name('appointments.edit');
+Route::put('/appointments/{id}', [AppointmentController::class, 'update'])->where('id',$encIdRegex)->name('appointments.update');
+Route::delete('/appointments/{id}', [AppointmentController::class, 'destroy'])->where('id',$encIdRegex)->name('appointments.destroy');
+Route::post('/appointments/{id}/cancel', [AppointmentController::class, 'cancel'])->where('id',$encIdRegex)->name('appointments.cancel');
+Route::post('/appointments/{id}/status', [AppointmentController::class, 'quickStatus'])->where('id',$encIdRegex)->name('appointments.quickStatus');
+
+Route::get('/reports/appointments.csv', [AppointmentReportController::class,'csv'])->name('reports.appointments.csv');
+// routes/web.php
+Route::get('/reports/appointments.xlsx', [AppointmentReportController::class,'excel'])
+    ->name('reports.appointments.xlsx');
 
 
 
