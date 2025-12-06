@@ -68,34 +68,64 @@ class VisitController extends Controller
         }
     }
 
-    /** إنشاء زيارة طارئة بدون موعد */
-    public function storeWalkIn(Request $request)
-    {
-        $data = $request->validate([
-            'patient_id' => ['required','exists:patients,id'],
-            'doctor_id'  => ['required','exists:doctors,id'],
-            'notes'      => ['nullable','string'],
-        ]);
+ 
 
-        try {
-            $visit = DB::transaction(function () use ($data) {
-                return Visit::create([
-                    'patient_id' => $data['patient_id'],
-                    'doctor_id'  => $data['doctor_id'],
-                    'status'     => 'open',
-                    'started_at' => now(),
-                    'notes'      => $data['notes'] ?? null,
-                    'created_by' => Auth::id(),
+public function storeWalkIn(Request $request)
+{
+    $data = $request->validate([
+        'patient_id'         => ['required','exists:patients,id'],
+        'doctor_id'          => ['required','exists:doctors,id'],
+        'service_id'         => ['nullable','exists:services,id'],
+        'visit_type'         => ['required','in:normal,followup,emergency'],
+        'priority'           => ['required','in:low,medium,high'],
+        'notes'              => ['nullable','string'],
+        'auto_create_record' => ['required','in:0,1'],
+    ]);
+
+    try {
+
+        $visit = DB::transaction(function () use ($data) {
+
+            $visit = Visit::create([
+                'patient_id' => $data['patient_id'],
+                'doctor_id'  => $data['doctor_id'],
+                'service_id' => $data['service_id'] ?? null,
+                'visit_type' => $data['visit_type'],
+                'priority'   => $data['priority'],
+                'status'     => 'open',
+                'started_at' => now(),
+                'notes'      => $data['notes'] ?? null,
+                'created_by' => Auth::id(),
+            ]);
+
+            // إنشــــاء سجل طبي تلقائي
+            if ($data['auto_create_record'] == "1") {
+                MedicalRecord::create([
+                    'patient_id'    => $data['patient_id'],
+                    'doctor_id'     => $data['doctor_id'],
+                    'appointment_id'=> null,
+                    'record_type'   => 'dental',
+                    'chief_complaint' => $data['notes'] ?? null,
+                    'diagnosis'       => null,
+                    'treatment_plan'  => null,
+                    'notes'           => "سجل طبي منشأ تلقائياً مع زيارة طارئة",
+                    'created_by'      => Auth::id(),
                 ]);
-            });
+            }
 
-            return redirect()->route('visits.show', $visit->id)
-                ->with('success','تم إنشاء زيارة طارئة بنجاح.');
-        } catch (Throwable $e) {
-            report($e);
-            return back()->with('error','فشل إنشاء الزيارة: '.$e->getMessage());
-        }
+            return $visit;
+        });
+
+        return redirect()->route('visits.show', $visit->id)
+            ->with('success','تم إنشاء الزيارة بنجاح.');
+
+    } catch (\Throwable $e) {
+        report($e);
+        return back()->with('error','فشل إنشاء الزيارة: '.$e->getMessage());
     }
+}
+
+
 
     /** إقفال الزيارة */
     public function close(Request $request, $id)

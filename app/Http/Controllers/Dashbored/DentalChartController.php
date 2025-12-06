@@ -11,6 +11,7 @@ use App\Models\Visit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use RealRashid\SweetAlert\Facades\Alert;
 use jeremykenedy\LaravelLogger\App\Http\Traits\ActivityLogger;
 
 class DentalChartController extends Controller
@@ -24,138 +25,139 @@ class DentalChartController extends Controller
         $this->middleware('permission:medical-record-delete', ['only' => ['destroyProcedure']]);
     }
 
-    /** صفحة مخطط الأسنان */
+    /** صفحة المخطط */
     public function index($id)
     {
-        $patient  = Patient::findOrFail(decrypt($id));
-        $services = Service::where('active',1)->orderBy('name')->get();
-        $doctors  = \App\Models\Doctor::where('active',1)->orderBy('full_name')->get(['id','full_name']);
-        $isDoctor = auth()->user()->doctor?->id ? true : false;
+        $patient   = Patient::findOrFail(decrypt($id));
+        $services  = Service::where('active',1)->orderBy('name')->get();
+        $doctors   = \App\Models\Doctor::where('active',1)->orderBy('full_name')->get(['id','full_name']);
+        $isDoctor  = auth()->user()->doctor?->id ? true : false;
 
         return view('dashboard.dental_chart.index', compact('patient','services','doctors','isDoctor'));
     }
 
-    /** API: بيانات المخطط */
-    public function chartData($id)
-    {
-        $patient = Patient::findOrFail(decrypt($id));
+ public function chartData($id, \Illuminate\Http\Request $request)
+{
+    $patient = \App\Models\Patient::findOrFail(decrypt($id));
+    $visitId = $request->integer('visit_id');
 
-        $procedures = DentalProcedure::with(['service:id,name','medicalRecord:id,patient_id'])
-            ->whereHas('medicalRecord', fn($q)=>$q->where('patient_id', $patient->id))
-            ->orderBy('created_at','desc')
-            ->get();
-
-        // الحالة الافتراضية
-        $teeth = [];
-        foreach (range(1,32) as $n) {
-            $teeth[(string)$n] = [
-                'status'  => 'clear',
-                'color'   => '#E5E7EB',
-                'label'   => 'لا إجراء',
-                'history' => [],
-            ];
-        }
-
-        foreach ($procedures as $p) {
-            $tooth = (string)$p->tooth_number;
-            if (!isset($teeth[$tooth])) continue;
-
-            $map = $this->statusMap($p->status ?? 'done');
-
-            if ($teeth[$tooth]['status'] === 'clear') {
-                $teeth[$tooth]['status'] = $p->status ?? 'done';
-                $teeth[$tooth]['color']  = $map['color'];
-                $teeth[$tooth]['label']  = $map['label'];
+    $procedures = \App\Models\DentalProcedure::with(['service:id,name','medicalRecord:id,patient_id,visit_id'])
+        ->whereHas('medicalRecord', function($q) use ($patient, $visitId){
+            $q->where('patient_id', $patient->id);
+            if ($visitId) {
+                $q->where('visit_id', $visitId);
             }
+        })
+        ->orderBy('created_at','desc')
+        ->get();
 
-            $teeth[$tooth]['history'][] = [
-                'id'         => $p->id,
-                'service'    => $p->service?->name,
-                'surface'    => $p->tooth_surface,
-                'status'     => $p->status,
-                'amount'     => $p->amount,
-                'notes'      => $p->notes,
-                'created_at' => $p->created_at->toDateTimeString(),
-            ];
-        }
-
-        ActivityLogger::activity("API: جلب حالة الأسنان للمريض ID={$patient->id}");
-        return response()->json(['success'=>true,'teeth'=>$teeth]);
+    // الحالة الافتراضية
+    $teeth = [];
+    foreach (range(1,32) as $n) {
+        $teeth[(string)$n] = [
+            'status'  => 'clear',
+            'color'   => '#E5E7EB',
+            'label'   => 'لا إجراء',
+            'history' => [],
+        ];
     }
 
-    /** API: إضافة إجراء */
+    foreach ($procedures as $p) {
+        $tooth = (string)$p->tooth_number;
+        if (!isset($teeth[$tooth])) continue;
+
+        $map = $this->statusMap($p->status ?? 'done');
+
+        if ($teeth[$tooth]['status'] === 'clear') {
+            $teeth[$tooth]['status'] = $p->status ?? 'done';
+            $teeth[$tooth]['color']  = $map['color'];
+            $teeth[$tooth]['label']  = $map['label'];
+        }
+
+        $teeth[$tooth]['history'][] = [
+            'id'         => $p->id,
+            'service'    => $p->service?->name,
+            'surface'    => $p->tooth_surface,
+            'status'     => $p->status,
+            'amount'     => $p->amount,
+            'notes'      => $p->notes,
+            'created_at' => $p->created_at->toDateTimeString(),
+        ];
+    }
+
+    ActivityLogger::activity("API: جلب حالة الأسنان للمريض ID={$patient->id}".($visitId? " (visit_id=$visitId)" : ''));
+    return response()->json(['success'=>true,'teeth'=>$teeth]);
+}
+
+
+    /** API: إضافة إجراء سن (يربط الزيارة لو مرّرتِ visit_id) */
     public function storeProcedure(Request $request, $id)
     {
         $patient = Patient::findOrFail(decrypt($id));
-        $user    = Auth::user();
-        $isDoctor = (bool)$user->doctor?->id;
 
-        $rules = [
+        $validated = $request->validate([
             'tooth_number'  => ['required','in:'.implode(',', range(1,32))],
             'tooth_surface' => ['nullable','string','max:20'],
             'service_id'    => ['nullable','exists:services,id'],
             'status'        => ['required','in:planned,in_progress,done,cancelled,needs_treatment'],
             'notes'         => ['nullable','string'],
             'appointment_id'=> ['nullable','exists:appointments,id'],
-            'visit_id'      => ['nullable','exists:visits,id'],
-        ];
-        if (!$isDoctor) {
-            $rules['doctor_id'] = ['required','exists:doctors,id','not_in:0'];
-        } else {
-            $request->merge(['doctor_id' => $user->doctor->id]); // حماية لو أتى من الواجهة
-        }
-
-        $validated = $request->validate($rules, [
+            'doctor_id'     => ['nullable','exists:doctors,id','not_in:0'],
+            'visit_id'      => ['nullable','exists:visits,id'], // ✅
+        ], [
             'tooth_number.required' => 'اختاري رقم السن',
             'status.required'       => 'اختاري الحالة',
-            'doctor_id.required'    => 'اختاري الطبيب',
         ]);
 
         try {
-            DB::transaction(function () use ($request, $patient, $user) {
-                $doctorId = $user->doctor?->id ?? $request->integer('doctor_id');
+            DB::transaction(function () use ($validated, $patient) {
+                $user     = Auth::user();
+                $doctorId = $user->doctor?->id ?? ($validated['doctor_id'] ?? null);
 
-                // (اختياري) تأكّد من حالة الزيارة لو ممرّرة
-                if ($request->filled('visit_id')) {
-                    $visit = Visit::findOrFail($request->integer('visit_id'));
-                    if ($visit->isClosed()) {
-                        abort(422, 'الزيارة ليست مفتوحة');
+                // تحقق من الزيارة: لازم تكون لنفس المريض
+                $visitId = $validated['visit_id'] ?? null;
+                if ($visitId) {
+                    $visit = Visit::findOrFail($visitId);
+                    if ($visit->patient_id !== $patient->id) {
+                        abort(422, 'الزيارة لا تخص هذا المريض.');
                     }
                 }
 
+                // إنشاء سجل طبي مرتبط بالزيارة (إن وجدت)
                 $record = MedicalRecord::create([
                     'patient_id'      => $patient->id,
                     'doctor_id'       => $doctorId,
-                    'appointment_id'  => $request->integer('appointment_id') ?: null,
-                    'visit_id'        => $request->integer('visit_id') ?: null,
+                    'appointment_id'  => $validated['appointment_id'] ?? null,
+                    'visit_id'        => $visitId,           // ✅
                     'record_type'     => 'dental',
-                    'notes'           => $request->notes,
+                    'notes'           => $validated['notes'] ?? null,
                     'created_by'      => $user->id,
                 ]);
 
                 DentalProcedure::create([
                     'medical_record_id' => $record->id,
-                    'tooth_number'      => $request->tooth_number,
-                    'tooth_surface'     => $request->tooth_surface ?: null,
-                    'service_id'        => $request->service_id ?: null,
-                    'status'            => $request->status,
+                    'tooth_number'      => $validated['tooth_number'],
+                    'tooth_surface'     => $validated['tooth_surface'] ?? null,
+                    'service_id'        => $validated['service_id'] ?? null,
+                    'status'            => $validated['status'],
                     'amount'            => null,
                     'discount'          => 0,
                     'total'             => null,
-                    'notes'             => $request->notes,
+                    'notes'             => $validated['notes'] ?? null,
                 ]);
             });
 
-            ActivityLogger::activity("إضافة إجراء سن للمريض ID={$patient->id}");
+            ActivityLogger::activity("إضافة إجراء سن patient={$patient->id} visit_id=".($validated['visit_id']??'null'));
             return response()->json(['success'=>true]);
 
         } catch (\Throwable $e) {
-            ActivityLogger::activity("فشل إضافة إجراء سن للمريض ID={$patient->id}: ".$e->getMessage());
+            report($e);
+            ActivityLogger::activity("فشل إضافة إجراء سن patient={$patient->id}: ".$e->getMessage());
             return response()->json(['success'=>false,'message'=>$e->getMessage()], 422);
         }
     }
 
-    /** API: حذف إجراء */
+    /** حذف إجراء */
     public function destroyProcedure($procedureId)
     {
         try {
@@ -168,11 +170,13 @@ class DentalChartController extends Controller
             return response()->json(['success'=>true]);
 
         } catch (\Throwable $e) {
+            report($e);
             ActivityLogger::activity("فشل حذف إجراء سن ID={$procedureId}: ".$e->getMessage());
             return response()->json(['success'=>false,'message'=>$e->getMessage()], 422);
         }
     }
 
+    /** خريطة الحالات */
     private function statusMap(string $status): array
     {
         return match ($status) {

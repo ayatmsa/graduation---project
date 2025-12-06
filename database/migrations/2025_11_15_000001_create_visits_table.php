@@ -1,4 +1,4 @@
-<?php // database/migrations/2025_11_29_115000_create_visits_table.php
+<?php
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -18,11 +18,23 @@ return new class extends Migration {
             $table->unsignedInteger('appointment_id')->nullable();
             $table->foreign('appointment_id')->references('id')->on('appointments')->onDelete('cascade');
 
+            // 🔥 إضافات مهمة للفيو:
+            $table->enum('visit_type', ['normal','followup','emergency'])
+                  ->default('normal');
+
+            $table->enum('priority', ['low','medium','high'])
+                  ->default('medium');
+
+            $table->unsignedInteger('service_id')->nullable();
+            $table->foreign('service_id')->references('id')->on('services')->onDelete('set null');
+
+            // حالة الزيارة
             $table->enum('status', ['open','closed','cancelled'])->default('open');
             $table->timestamp('started_at')->nullable();
             $table->timestamp('ended_at')->nullable();
             $table->text('notes')->nullable();
 
+            // المستخدمين
             $table->unsignedInteger('created_by');
             $table->foreign('created_by')->references('id')->on('users')->onDelete('cascade');
 

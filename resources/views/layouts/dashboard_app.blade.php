@@ -28,6 +28,26 @@
 
     {{-- ✅ أي سكربتات/ستايلات خاصة بالصفحات تنحقن هنا قبل Alpine --}}
     @stack('head')
+    <style>
+  /* خلّي المودال والباك دروب أعلى من أي عنصر في الثيم */
+  .modal-backdrop{ z-index: 20000 !important; }
+  .modal{ z-index: 20010 !important; }
+
+  /* لو عندك fixed navbar/sidemenu بزّد z-index عالي، نزّليه شوية */
+  .fixed-navbar{ z-index: 1200 !important; }
+  .main-menu{ z-index: 1100 !important; }
+
+  /* أحيانًا عناصر فيها transform تعمل stacking context وتحبس المودال تحتها */
+  .main-content, .content{
+    transform: none !important;
+    perspective: none !important;
+    filter: none !important;
+  }
+
+  /* حجم مريح للمودال على Bootstrap 3 */
+  #walkinModal .modal-dialog{ width: 720px; max-width: 95%; }
+</style>
+
 
     {{-- ✅ Alpine يجب أن يحمَّل بعد @stack('head') --}}
     <script src="https://unpkg.com/alpinejs" defer></script>
@@ -237,5 +257,18 @@ jQuery(function ($) {
 
 {{-- ✅ سكربتات خاصة تُدفع من الصفحات (بعد باقي السكربتات) --}}
 @stack('scripts')
+<script>
+  jQuery(function($){
+    // لو المودال داخل wrapper أو card، انقليه للـ body
+    var $m = $('#walkinModal');
+    if ($m.length) { $m.appendTo('body'); }
+
+    // جودة حياة: لما يفتح المودال ركّزي على أول حقل required
+    $('#walkinModal').on('shown.bs.modal', function(){
+      $(this).find('select, input, textarea').filter(':visible:first').focus();
+    });
+  });
+</script>
+
 </body>
 </html>

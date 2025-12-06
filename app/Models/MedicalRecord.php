@@ -9,6 +9,7 @@ class MedicalRecord extends Model
     protected $fillable = [
         'patient_id',
         'doctor_id',
+        'visit_id',
         'appointment_id',
         'record_type',
         'chief_complaint',
@@ -48,6 +49,7 @@ public function visit()
 {
     return $this->belongsTo(\App\Models\Visit::class, 'visit_id');
 }
+
 
 
 }
