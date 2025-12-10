@@ -141,35 +141,85 @@ class AppointmentController extends Controller
         return view('dashboard.appointments.manage_by_patient', compact('query','patient','appointments','doctors','services'));
     }
 
-    public function doctorDaySchedule(Request $request)
-    {
-        $request->validate(['doctor_id'=>['nullable','exists:doctors,id'],'date'=>['required','date']]);
-        $user = Auth::user();
-        $date = Carbon::parse($request->date)->toDateString();
-        $doctorId = $user->hasRole('doctor') ? $user->doctor?->id : $request->doctor_id;
+public function doctorDaySchedule(Request $request)
+{
+    $request->validate([
+        'doctor_id' => ['nullable','exists:doctors,id'],
+        'date'      => ['required','date'],
+    ]);
 
-        if (! $doctorId) return response()->json(['success'=>true,'appointments'=>[]]);
+    $user     = Auth::user();
+    $date     = Carbon::parse($request->date)->toDateString();
+    $doctorId = $user->hasRole('doctor') ? ($user->doctor?->id) : $request->doctor_id;
 
-        $appointments = Appointment::with('patient')
-            ->where('doctor_id',$doctorId)
-            ->whereDate('scheduled_at',$date)
-            ->whereIn('status',['scheduled','completed'])
-            ->orderBy('scheduled_at')
-            ->get()
-            ->map(function($a){
-                $start = $a->scheduled_at;
-                $end   = (clone $start)->addMinutes($a->duration_minutes);
-                return [
-                    'id'         => $a->id,
-                    'patient'    => $a->patient?->full_name ?? '-',
-                    'start_time' => $start->format('H:i'),
-                    'end_time'   => $end = (clone $start)->addMinutes($a->duration_minutes ?: 30),
-                    'status'     => $a->status,
-                ];
-            });
-
-        return response()->json(['success'=>true,'appointments'=>$appointments]);
+    if (! $doctorId) {
+        return response()->json(['success' => true, 'appointments' => []]);
     }
+
+    $appointments = Appointment::with('patient')
+        ->where('doctor_id', $doctorId)
+        ->whereDate('scheduled_at', $date)
+        ->whereIn('status', ['scheduled','completed'])
+        ->orderBy('scheduled_at')
+        ->get()
+        ->map(function ($a) {
+            // تأكد أن scheduled_at Carbon
+            $start = $a->scheduled_at instanceof \Carbon\Carbon
+                ? $a->scheduled_at->copy()
+                : \Carbon\Carbon::parse($a->scheduled_at);
+
+            // المدة الافتراضية 30 دقيقة لو فاضية/صفر
+            $duration = (int)($a->duration_minutes ?: 30);
+
+            // احسب النهاية بصيغة وقت
+            $end = (clone $start)->addMinutes($duration);
+
+            return [
+                'id'         => $a->id,
+                'patient'    => $a->patient?->full_name ?? '-',
+                'start_time' => $start->format('H:i'),
+                'end_time'   => $end->format('H:i'),
+                'status'     => $a->status,
+            ];
+        });
+
+    return response()->json([
+        'success'      => true,
+        'appointments' => $appointments,
+    ]);
+}
+
+
+
+    // public function doctorDaySchedule(Request $request)
+    // {
+    //     $request->validate(['doctor_id'=>['nullable','exists:doctors,id'],'date'=>['required','date']]);
+    //     $user = Auth::user();
+    //     $date = Carbon::parse($request->date)->toDateString();
+    //     $doctorId = $user->hasRole('doctor') ? $user->doctor?->id : $request->doctor_id;
+
+    //     if (! $doctorId) return response()->json(['success'=>true,'appointments'=>[]]);
+
+    //     $appointments = Appointment::with('patient')
+    //         ->where('doctor_id',$doctorId)
+    //         ->whereDate('scheduled_at',$date)
+    //         ->whereIn('status',['scheduled','completed'])
+    //         ->orderBy('scheduled_at')
+    //         ->get()
+    //         ->map(function($a){
+    //             $start = $a->scheduled_at;
+    //             $end   = (clone $start)->addMinutes($a->duration_minutes);
+    //             return [
+    //                 'id'         => $a->id,
+    //                 'patient'    => $a->patient?->full_name ?? '-',
+    //                 'start_time' => $start->format('H:i'),
+    //                 'end_time'   => $end = (clone $start)->addMinutes($a->duration_minutes ?: 30),
+    //                 'status'     => $a->status,
+    //             ];
+    //         });
+
+    //     return response()->json(['success'=>true,'appointments'=>$appointments]);
+    // }
 
     /* =================== CRUD =================== */
 
