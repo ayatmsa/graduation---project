@@ -163,7 +163,7 @@ class AppointmentController extends Controller
                     'id'         => $a->id,
                     'patient'    => $a->patient?->full_name ?? '-',
                     'start_time' => $start->format('H:i'),
-                    'end_time'   => $end->format('H:i'),
+                    'end_time'   => $end = (clone $start)->addMinutes($a->duration_minutes ?: 30),
                     'status'     => $a->status,
                 ];
             });
