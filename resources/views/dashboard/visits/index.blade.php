@@ -3,106 +3,108 @@
 
 @section('content')
 <style>
-    .action-group {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 6px;
-    }
-    .action-btn {
-        min-width: 80px;
-        padding: 5px 10px;
-        font-size: 13px;
-        font-weight: 600;
-        border-radius: 6px;
-    }
-    .table-responsive {
-        display: block;
-        width: 100%;
-        overflow-x: auto;
-        white-space: nowrap;
-    }
-    table th, table td {
-        vertical-align: middle !important;
-        text-align: center;
-    }
-    .filters-wrap {
-        display:flex; gap:8px; flex-wrap:wrap; align-items:center;
-    }
+    .action-group{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+    .action-btn{min-width:80px;padding:5px 10px;font-size:13px;font-weight:600;border-radius:6px}
+    table th,table td{text-align:center;vertical-align:middle!important}
 </style>
 
 <div class="row small-spacing">
     <div class="col-xs-12">
         <div class="box-content">
-            <h3><i class="ico fa fa-hospital-o"></i> @yield('title')</h3>
+            <h3><i class="fa fa-hospital-o"></i> @yield('title')</h3>
             <br>
 
-            {{-- شريط علوي: إنشاء زيارة طارئة + فلاتر --}}
-            <div class="filters-wrap">
+            {{-- شريط علوي --}}
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+
+                {{-- زيارة طارئة / walk-in --}}
                 @can('visit-create')
-                    <form method="POST" action="{{ route('visits.walkin') }}" class="form-inline" style="display:flex; gap:6px; flex-wrap:wrap;">
-                        @csrf
+                <form method="POST" action="{{ route('visits.walkin') }}" class="form-inline" style="display:flex;gap:6px;flex-wrap:wrap;">
+                    @csrf
 
-                        <select name="patient_id" class="form-control input-sm" required>
-                            <option value="">المريض</option>
-                            @foreach(\App\Models\Patient::orderBy('full_name')->get(['id','full_name']) as $p)
-                                <option value="{{ $p->id }}">{{ $p->full_name }}</option>
-                            @endforeach
-                        </select>
+                    <select name="patient_id" class="form-control input-sm" required>
+                        <option value="">المريض</option>
+                        @foreach(\App\Models\Patient::orderBy('full_name')->get(['id','full_name']) as $p)
+                            <option value="{{ $p->id }}">{{ $p->full_name }}</option>
+                        @endforeach
+                    </select>
 
-                        @php
-                            $auth = auth()->user();
-                            $prefilledDoctorId = $auth?->doctor_id ?? \App\Models\Doctor::where('user_id',$auth?->id)->value('id');
-                        @endphp
-                        <select name="doctor_id" class="form-control input-sm" {{ $prefilledDoctorId ? 'disabled' : '' }} required>
-                            <option value="">الطبيب</option>
-                            @foreach(\App\Models\Doctor::where('active',1)->orderBy('full_name')->get(['id','full_name']) as $d)
-                                <option value="{{ $d->id }}" @selected($prefilledDoctorId==$d->id)>{{ $d->full_name }}</option>
-                            @endforeach
-                        </select>
-                        @if($prefilledDoctorId)
-                            <input type="hidden" name="doctor_id" value="{{ $prefilledDoctorId }}">
-                        @endif
+                    {{-- الطبيب الحالي لو هو دكتور --}}
+                    @php
+                        $auth = auth()->user();
+                        $docId = $auth?->doctor?->id ??\App\Models\Doctor::where('user_id',$auth->id)->value('id');
+                    @endphp
 
-                        <input type="text" name="notes" class="form-control input-sm" placeholder="ملاحظة (اختياري)">
-                        <button class="btn btn-primary btn-sm">
-                            <i class="fa fa-bolt"></i> زيارة طارئة
-                        </button>
-                    </form>
+                    <select name="doctor_id" class="form-control input-sm" {{ $docId?'disabled':'' }}>
+                        <option value="">الطبيب</option>
+                        @foreach(\App\Models\Doctor::where('active',1)->orderBy('full_name')->get() as $d)
+                            <option value="{{ $d->id }}" @selected($docId==$d->id)>{{ $d->full_name }}</option>
+                        @endforeach
+                    </select>
+
+                    @if($docId)
+                        <input type="hidden" name="doctor_id" value="{{ $docId }}">
+                    @endif
+
+                    <select name="visit_type" class="form-control input-sm" required>
+                        <option value="normal">عادية</option>
+                        <option value="followup">متابعة</option>
+                        <option value="emergency">طارئة</option>
+                    </select>
+
+                    <select name="priority" class="form-control input-sm" required>
+                        <option value="low">منخفضة</option>
+                        <option value="medium" selected>متوسطة</option>
+                        <option value="high">عاجلة</option>
+                    </select>
+
+                    <input name="notes" class="form-control input-sm" placeholder="ملاحظة">
+
+                    <select name="auto_create_record" class="form-control input-sm" required>
+                        <option value="1">سجل طبي تلقائي</option>
+                        <option value="0">بدون سجل</option>
+                    </select>
+
+                    <button class="btn btn-primary btn-sm">
+                        <i class="fa fa-bolt"></i> بدء زيارة جديدة
+                    </button>
+                </form>
                 @endcan
 
-                <form method="GET" class="form-inline" style="display:flex; gap:6px; flex-wrap:wrap; margin-inline-start:auto">
+                {{-- فلاتر --}}
+                <form method="GET" class="form-inline" style="margin-inline-start:auto;display:flex;gap:6px;">
                     <select name="status" class="form-control input-sm" onchange="this.form.submit()">
-                        <option value="">جميع الحالات</option>
-                        <option value="open"      @selected(request('status')==='open')>مفتوحة</option>
-                        <option value="closed"    @selected(request('status')==='closed')>مقفلة</option>
+                        <option value="">كل الحالات</option>
+                        <option value="open" @selected(request('status')==='open')>مفتوحة</option>
+                        <option value="closed" @selected(request('status')==='closed')>مقفلة</option>
                         <option value="cancelled" @selected(request('status')==='cancelled')>ملغاة</option>
                     </select>
 
                     <div class="input-group input-group-sm">
-                        <input type="text" class="form-control" name="q" value="{{ request('q') }}" placeholder="بحث باسم المريض">
+                        <input name="q" class="form-control" placeholder="بحث بالمريض" value="{{request('q')}}">
                         <span class="input-group-btn">
-                            <button class="btn btn-default" type="submit"><i class="fa fa-search"></i></button>
+                            <button class="btn btn-default"><i class="fa fa-search"></i></button>
                         </span>
                     </div>
 
-                    @if(request()->hasAny(['status','q']) && (request('status')!==null || request('q')))
-                        <a href="{{ route('visits.index') }}" class="btn btn-link btn-sm text-danger">مسح الفلاتر</a>
+                    @if(request()->hasAny(['q','status']))
+                        <a href="{{ route('visits.index') }}" class="btn btn-link text-danger">مسح</a>
                     @endif
                 </form>
             </div>
 
             <br>
 
-            {{-- الجدول --}}
+            {{-- جدول الزيارات --}}
             <div class="table-responsive">
-                <table class="table table-striped table-bordered">
+                <table class="table table-bordered table-striped">
                     <thead class="bg-primary text-white">
                         <tr>
                             <th>#</th>
                             <th>المريض</th>
                             <th>الطبيب</th>
-                            <th>الموعد</th>
+                            <th>نوع</th>
+                            <th>الأولوية</th>
                             <th>الحالة</th>
                             <th>البدء</th>
                             <th>النهاية</th>
@@ -110,90 +112,72 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($visits as $i => $v)
-                            <tr>
-                                <td>{{ $visits->firstItem() + $i }}</td>
-                                <td>{{ $v->patient->full_name ?? '-' }}</td>
-                                <td>{{ $v->doctor->full_name ?? '-' }}</td>
-                                <td>
-                                    @if(optional($v->appointment)->start_at)
-                                        {{ \Carbon\Carbon::parse($v->appointment->start_at)->format('Y-m-d H:i') }}
-                                    @else
-                                        -
-                                    @endif
-                                </td>
-                                <td>
-                                    @if($v->status==='open')
-                                        <span class="badge bg-success">مفتوحة</span>
-                                    @elseif($v->status==='closed')
-                                        <span class="badge bg-secondary">مقفلة</span>
-                                    @else
-                                        <span class="badge bg-danger">ملغاة</span>
-                                    @endif
-                                </td>
-                                <td>{{ optional($v->started_at)->format('Y-m-d H:i') ?? '-' }}</td>
-                                <td>{{ optional($v->ended_at)->format('Y-m-d H:i') ?? '-' }}</td>
+                        @forelse($visits as $i=>$v)
+                        <tr>
+                            <td>{{ $visits->firstItem()+$i }}</td>
+                            <td>{{ $v->patient->full_name }}</td>
+                            <td>{{ $v->doctor->full_name }}</td>
+                            <td>{{ $v->visit_type }}</td>
+                            <td>{{ $v->priority }}</td>
+                            <td>
+                                @if($v->status=='open')
+                                    <span class="badge bg-success">مفتوحة</span>
+                                @elseif($v->status=='closed')
+                                    <span class="badge bg-secondary">مقفلة</span>
+                                @else
+                                    <span class="badge bg-danger">ملغاة</span>
+                                @endif
+                            </td>
+                            <td>{{ optional($v->started_at)->format('Y-m-d H:i') }}</td>
+                            <td>{{ optional($v->ended_at)->format('Y-m-d H:i') }}</td>
 
-                                <td>
-                                    <div class="action-group">
-                                        <a href="{{ route('visits.show',$v->id) }}"
-                                           class="btn btn-info btn-sm action-btn">عرض</a>
+                            <td>
+                                <div class="action-group">
+                                    <a href="{{ route('visits.show',$v->id) }}" class="btn btn-info btn-sm action-btn">عرض</a>
 
-                                        <a class="btn btn-sm btn-outline-primary action-btn"
-                                           href="{{ route('patients.dentalChart', encrypt($v->patient_id)) }}?visit_id={{ $v->id }}">
-                                           🦷 مخطط
-                                        </a>
+                                    <a href="{{ route('patients.dentalChart', encrypt($v->patient_id)) }}?visit_id={{ $v->id }}" 
+                                       class="btn btn-primary btn-sm action-btn">🦷 مخطط</a>
 
-                                        @can('visit-close')
-                                            @if($v->status==='open')
-                                                <form action="{{ route('visits.close', $v->id) }}" method="POST" class="d-inline close-form">
-                                                    @csrf
-                                                    <button type="button" class="btn btn-warning btn-sm action-btn close-btn"
-                                                        data-id="{{ $v->id }}">
-                                                        إقفال
-                                                    </button>
-                                                </form>
-                                            @endif
-                                        @endcan
-                                    </div>
-                                </td>
-                            </tr>
+                                    @can('visit-close')
+                                        @if($v->status=='open')
+                                        <form action="{{ route('visits.close',$v->id) }}" method="POST" class="close-form">
+                                            @csrf
+                                            <button type="button" class="btn btn-warning btn-sm close-btn">إقفال</button>
+                                        </form>
+                                        @endif
+                                    @endcan
+                                </div>
+                            </td>
+                        </tr>
                         @empty
-                            <tr>
-                                <td colspan="8" class="text-center text-muted">لا توجد زيارات حالياً.</td>
-                            </tr>
+                        <tr><td colspan="9" class="text-muted text-center">لا توجد زيارات</td></tr>
                         @endforelse
                     </tbody>
                 </table>
 
-                {!! $visits->withQueryString()->links() !!}
+                {!! $visits->links() !!}
             </div>
         </div>
     </div>
 </div>
 
-{{-- SweetAlert لإقفال الزيارة --}}
+{{-- SweetAlert --}}
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.close-btn').forEach(btn => {
-        btn.addEventListener('click', e => {
-            e.preventDefault();
-            const form = btn.closest('.close-form');
-            Swal.fire({
-                title: 'تأكيد الإقفال',
-                text: 'هل تريد إقفال هذه الزيارة؟',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: 'نعم، إقفال',
-                cancelButtonText: 'إلغاء',
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                reverseButtons: true
-            }).then(result => {
-                if (result.isConfirmed) form.submit();
-            });
-        });
-    });
+document.querySelectorAll('.close-btn').forEach(btn=>{
+    btn.onclick = ()=>{
+        Swal.fire({
+            title:"تأكيد الإقفال",
+            text:"هل تريد إقفال الزيارة؟",
+            icon:"warning",
+            showCancelButton:true,
+            confirmButtonText:"نعم",
+            cancelButtonText:"لا"
+        }).then(res=>{
+            if(res.isConfirmed){
+                btn.closest("form").submit();
+            }
+        })
+    }
 });
 </script>
 @endsection

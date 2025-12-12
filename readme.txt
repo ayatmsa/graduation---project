@@ -5,23 +5,6 @@ php artisan queue:work --queue=mail,sms,default
 
 dent
 
-Soft Deletes للكيانات الحسّاسة (إضافة بسيطة بالموديلات + سكوبات)
-
-حاليًا في الحذف تستخدمون delete مباشر لبعض الموارد (مثل المرضى). فعّلي SoftDeletes لموديلات: Patient/Appointment/MedicalRecord وخلي “أرشيف/استرجاع”. 
-
-dent
-
-سجل تاريخ التعديلات للمواعيد (Appointment Audit Trail)
-
-عندك ActivityLogger عام، بس زيدي “تاريخ تغيّر الحالة/التوقيت/الطبيب” لكل موعد (جدول appointment_histories). 
-
-dent
-
-تصدير Excel للتقارير السريعة (مواعيد/زيارات)
-
-المتطلبات تذكر تقارير قابلة للطباعة/Excel؛ أضيفي Export (قائمة مواعيد بفلاتر التاريخ/الطبيب/الحالة). 
-
-dent
 
 Workflow واضح للزيارة (Start/End Visit + تلخيص)
 

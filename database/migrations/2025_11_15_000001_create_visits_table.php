@@ -1,4 +1,5 @@
 <?php
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -9,40 +10,47 @@ return new class extends Migration {
         Schema::create('visits', function (Blueprint $table) {
             $table->increments('id');
 
+            // المريض
             $table->unsignedInteger('patient_id');
             $table->foreign('patient_id')->references('id')->on('patients')->onDelete('cascade');
 
+            // الطبيب
             $table->unsignedInteger('doctor_id');
             $table->foreign('doctor_id')->references('id')->on('doctors')->onDelete('cascade');
 
+            // الموعد (اختياري)
             $table->unsignedInteger('appointment_id')->nullable();
-            $table->foreign('appointment_id')->references('id')->on('appointments')->onDelete('cascade');
+            $table->foreign('appointment_id')
+                  ->references('id')->on('appointments')->onDelete('set null');
 
-            // 🔥 إضافات مهمة للفيو:
+            // نوع الزيارة
             $table->enum('visit_type', ['normal','followup','emergency'])
                   ->default('normal');
 
+            // الأولوية
             $table->enum('priority', ['low','medium','high'])
                   ->default('medium');
 
+            // خدمة الزيارة (اختياري)
             $table->unsignedInteger('service_id')->nullable();
-            $table->foreign('service_id')->references('id')->on('services')->onDelete('set null');
+            $table->foreign('service_id')->references('id')->on('services')->nullOnDelete();
 
             // حالة الزيارة
             $table->enum('status', ['open','closed','cancelled'])->default('open');
+
+            // وقت البداية والنهاية
             $table->timestamp('started_at')->nullable();
             $table->timestamp('ended_at')->nullable();
+
             $table->text('notes')->nullable();
 
             // المستخدمين
-            $table->unsignedInteger('created_by');
-            $table->foreign('created_by')->references('id')->on('users')->onDelete('cascade');
-
+            $table->unsignedInteger('created_by')->nullable();
             $table->unsignedInteger('updated_by')->nullable();
-            $table->foreign('updated_by')->references('id')->on('users')->onDelete('cascade');
 
             $table->timestamps();
 
+            // مفاتيح
             $table->index(['patient_id','doctor_id','status']);
         });
     }
