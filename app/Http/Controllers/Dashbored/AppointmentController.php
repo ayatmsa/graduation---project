@@ -17,6 +17,13 @@ use RealRashid\SweetAlert\Facades\Alert;
 use jeremykenedy\LaravelLogger\App\Http\Traits\ActivityLogger;
 use Carbon\Carbon;
 
+// 🔔 Events للإشعارات
+use App\Events\AppointmentBooked;
+use App\Events\AppointmentUpdated;
+use App\Events\AppointmentCancelled;
+use App\Jobs\SendAppointmentEmail;
+use App\Jobs\SendAppointmentSMS;
+
 class AppointmentController extends Controller
 {
     public function __construct()
@@ -25,7 +32,7 @@ class AppointmentController extends Controller
             'only' => ['index','show','manageByPatient','doctorDaySchedule','today','calendarView','calendar']
         ]);
         $this->middleware('permission:appointment-create', ['only' => ['storeForPatient']]);
-        $this->middleware('permission:appointment-edit',   ['only' => ['edit','update','quickStatus']]);
+        $this->middleware('permission:appointment-edit',   ['only' => ['edit','update','quickStatus','notifyNow']]);
         $this->middleware('permission:appointment-cancel', ['only' => ['cancel']]);
         $this->middleware('permission:appointment-delete', ['only' => ['destroy']]);
     }
@@ -141,85 +148,49 @@ class AppointmentController extends Controller
         return view('dashboard.appointments.manage_by_patient', compact('query','patient','appointments','doctors','services'));
     }
 
-public function doctorDaySchedule(Request $request)
-{
-    $request->validate([
-        'doctor_id' => ['nullable','exists:doctors,id'],
-        'date'      => ['required','date'],
-    ]);
+    public function doctorDaySchedule(Request $request)
+    {
+        $request->validate([
+            'doctor_id' => ['nullable','exists:doctors,id'],
+            'date'      => ['required','date'],
+        ]);
 
-    $user     = Auth::user();
-    $date     = Carbon::parse($request->date)->toDateString();
-    $doctorId = $user->hasRole('doctor') ? ($user->doctor?->id) : $request->doctor_id;
+        $user     = Auth::user();
+        $date     = Carbon::parse($request->date)->toDateString();
+        $doctorId = $user->hasRole('doctor') ? ($user->doctor?->id) : $request->doctor_id;
 
-    if (! $doctorId) {
-        return response()->json(['success' => true, 'appointments' => []]);
+        if (! $doctorId) {
+            return response()->json(['success' => true, 'appointments' => []]);
+        }
+
+        $appointments = Appointment::with('patient')
+            ->where('doctor_id', $doctorId)
+            ->whereDate('scheduled_at', $date)
+            ->whereIn('status', ['scheduled','completed'])
+            ->orderBy('scheduled_at')
+            ->get()
+            ->map(function ($a) {
+                $start = $a->scheduled_at instanceof \Carbon\Carbon
+                    ? $a->scheduled_at->copy()
+                    : \Carbon\Carbon::parse($a->scheduled_at);
+
+                $duration = (int)($a->duration_minutes ?: 30);
+                $end = (clone $start)->addMinutes($duration);
+
+                return [
+                    'id'         => $a->id,
+                    'patient'    => $a->patient?->full_name ?? '-',
+                    'start_time' => $start->format('H:i'),
+                    'end_time'   => $end->format('H:i'),
+                    'status'     => $a->status,
+                ];
+            });
+
+        return response()->json([
+            'success'      => true,
+            'appointments' => $appointments,
+        ]);
     }
-
-    $appointments = Appointment::with('patient')
-        ->where('doctor_id', $doctorId)
-        ->whereDate('scheduled_at', $date)
-        ->whereIn('status', ['scheduled','completed'])
-        ->orderBy('scheduled_at')
-        ->get()
-        ->map(function ($a) {
-            // تأكد أن scheduled_at Carbon
-            $start = $a->scheduled_at instanceof \Carbon\Carbon
-                ? $a->scheduled_at->copy()
-                : \Carbon\Carbon::parse($a->scheduled_at);
-
-            // المدة الافتراضية 30 دقيقة لو فاضية/صفر
-            $duration = (int)($a->duration_minutes ?: 30);
-
-            // احسب النهاية بصيغة وقت
-            $end = (clone $start)->addMinutes($duration);
-
-            return [
-                'id'         => $a->id,
-                'patient'    => $a->patient?->full_name ?? '-',
-                'start_time' => $start->format('H:i'),
-                'end_time'   => $end->format('H:i'),
-                'status'     => $a->status,
-            ];
-        });
-
-    return response()->json([
-        'success'      => true,
-        'appointments' => $appointments,
-    ]);
-}
-
-
-
-    // public function doctorDaySchedule(Request $request)
-    // {
-    //     $request->validate(['doctor_id'=>['nullable','exists:doctors,id'],'date'=>['required','date']]);
-    //     $user = Auth::user();
-    //     $date = Carbon::parse($request->date)->toDateString();
-    //     $doctorId = $user->hasRole('doctor') ? $user->doctor?->id : $request->doctor_id;
-
-    //     if (! $doctorId) return response()->json(['success'=>true,'appointments'=>[]]);
-
-    //     $appointments = Appointment::with('patient')
-    //         ->where('doctor_id',$doctorId)
-    //         ->whereDate('scheduled_at',$date)
-    //         ->whereIn('status',['scheduled','completed'])
-    //         ->orderBy('scheduled_at')
-    //         ->get()
-    //         ->map(function($a){
-    //             $start = $a->scheduled_at;
-    //             $end   = (clone $start)->addMinutes($a->duration_minutes);
-    //             return [
-    //                 'id'         => $a->id,
-    //                 'patient'    => $a->patient?->full_name ?? '-',
-    //                 'start_time' => $start->format('H:i'),
-    //                 'end_time'   => $end = (clone $start)->addMinutes($a->duration_minutes ?: 30),
-    //                 'status'     => $a->status,
-    //             ];
-    //         });
-
-    //     return response()->json(['success'=>true,'appointments'=>$appointments]);
-    // }
 
     /* =================== CRUD =================== */
 
@@ -241,7 +212,7 @@ public function doctorDaySchedule(Request $request)
         ]);
 
         try {
-            DB::transaction(function () use ($request, $patient) {
+            $appointment = DB::transaction(function () use ($request, $patient) {
                 $scheduled_at = $request->date.' '.$request->time.':00';
                 $duration     = $request->duration_minutes ?: 30;
 
@@ -264,7 +235,7 @@ public function doctorDaySchedule(Request $request)
 
                 if ($overlap) throw new \Exception('لا يمكن حجز هذا الموعد، يوجد تداخل مع مواعيد أخرى لنفس الطبيب.');
 
-                Appointment::create([
+                return Appointment::create([
                     'doctor_id'        => $request->doctor_id,
                     'patient_id'       => $patient->id,
                     'service_id'       => $request->service_id,
@@ -275,6 +246,9 @@ public function doctorDaySchedule(Request $request)
                     'created_by'       => Auth::id(),
                 ]);
             });
+
+            // 🔔 إشعار + جدولة تذكير
+            event(new AppointmentBooked($appointment));
 
             Alert::success('تم حجز الموعد للمريض بنجاح');
             ActivityLogger::activity($patient->id.': إضافة موعد جديد للمريض');
@@ -306,6 +280,9 @@ public function doctorDaySchedule(Request $request)
                 $appointment->save();
             });
 
+            // 🔔 إشعار إلغاء
+            event(new AppointmentCancelled($appointment));
+
             Alert::success('تم إلغاء الموعد (ملغى)');
             ActivityLogger::activity($appointment->id.': إلغاء موعد');
             return back();
@@ -319,21 +296,35 @@ public function doctorDaySchedule(Request $request)
 
     public function quickStatus(Request $request, $id)
     {
-        try { $appointment_id = decrypt($id); }
-        catch (\Throwable $e) { if (ctype_digit($id)) $appointment_id = (int)$id; else abort(404,'معرّف غير صالح.'); }
+        // فك التشفير بأمان + fallback للرقم المباشر
+        try {
+            $appointment_id = decrypt($id);
+        } catch (\Throwable $e) {
+            if (ctype_digit($id)) $appointment_id = (int) $id;
+            else abort(404,'معرّف غير صالح.');
+        }
 
         $appointment = Appointment::with('patient')->findOrFail($appointment_id);
         $this->ensureDoctorOwnsAppointment($appointment);
 
-        $request->validate(['status'=>['required','in:completed,no_show'],'reason'=>['nullable','string','max:255']]);
+        $request->validate([
+            'status' => ['required','in:completed,no_show'],
+            'reason' => ['nullable','string','max:255'],
+        ]);
 
         try {
             DB::transaction(function () use ($request, $appointment) {
                 $newStatus = $request->status;
 
+                if (! in_array($appointment->status, ['scheduled','confirmed','booked','pending'])) {
+                    throw new \Exception('لا يمكن تغيير حالة هذا الموعد.');
+                }
+
                 if ($newStatus === 'completed') {
-                    $hasRecord = MedicalRecord::where('appointment_id',$appointment->id)->exists();
-                    if (! $hasRecord) throw new \Exception('لا يمكن التحويل إلى "مكتمل" بدون سجل طبي مرتبط.');
+                    $hasRecord = MedicalRecord::where('appointment_id', $appointment->id)->exists();
+                    if (! $hasRecord) {
+                        throw new \Exception('لا يمكن التحويل إلى "مكتمل" بدون سجل طبي مرتبط.');
+                    }
                     $appointment->status         = 'completed';
                     $appointment->cancel_reason  = null;
                     $appointment->no_show_reason = null;
@@ -347,11 +338,18 @@ public function doctorDaySchedule(Request $request)
                     $appointment->cancelled_by   = null;
                 }
 
+                // تتبّع
+                $appointment->handled_by = auth()->id();
+                $appointment->status_at  = now();
+
                 $appointment->save();
             });
 
+            // 🔔 إشعار “تحديث” (يوقف تأثير أي تذكيرات لاحقة لأن الجوبز تفحص الحالة قبل الإرسال)
+            event(new AppointmentUpdated($appointment));
+
             Alert::success('تم تحديث حالة الموعد.');
-            ActivityLogger::activity($appointment->id.": تحديث سريع للحالة إلى {$request->status}");
+            ActivityLogger::activity($appointment->id . ": تحديث سريع للحالة إلى {$request->status}");
             return back();
 
         } catch (\Exception $e) {
@@ -359,6 +357,49 @@ public function doctorDaySchedule(Request $request)
             return back()->withInput();
         }
     }
+
+
+public function notifyNow(Request $r, string $enc)
+{
+    try { $id = decrypt($enc); }
+    catch (\Throwable $e) { if (ctype_digit($enc)) $id = (int)$enc; else abort(404,'معرّف غير صالح.'); }
+
+    $a = Appointment::with(['patient','doctor','service'])->findOrFail($id);
+    $this->ensureDoctorOwnsAppointment($a);
+
+    $data = $r->validate([
+        'channel' => ['required','in:sms,email,both'],
+        'subject' => ['nullable','string','max:120'],
+        'message' => ['nullable','string','max:500'],
+    ]);
+
+    $dt      = optional($a->scheduled_at)->format('Y-m-d H:i');
+    $service = $a->service->name ?? 'خدمة';
+    $doctor  = $a->doctor->full_name ?? 'الطبيب';
+
+    $subject = $data['subject'] ?: "تنبيه بخصوص موعدك - {$dt}";
+    $message = $data['message'] ?: "تأكيد/تذكير بموعدك بتاريخ {$dt} • {$service} لدى {$doctor}.";
+
+    $sentEmail = $sentSMS = false;
+
+    // ⬅️ مرّري mode='manual'
+    if (in_array($data['channel'], ['email','both']) && !empty($a->patient?->email)) {
+        dispatch(new SendAppointmentEmail($a->id, 'quick', $subject, 'manual'))->onQueue('mail');
+        $sentEmail = true;
+    }
+
+    if (in_array($data['channel'], ['sms','both']) && !empty($a->patient?->phone)) {
+        dispatch(new SendAppointmentSMS($a->id, $message, 'manual'))->onQueue('sms');
+        $sentSMS = true;
+    }
+
+    if (! $sentEmail && ! $sentSMS) {
+        return response()->json(['ok'=>false,'msg'=>'لا يوجد بريد إلكتروني أو رقم هاتف صالح للمريض.'], 422);
+    }
+
+    ActivityLogger::activity($a->id . ": Quick Notify ({$data['channel']})");
+    return response()->json(['ok'=>true,'msg'=>'تم جدولة الإرسال الفوري.','channels'=>['email'=>$sentEmail,'sms'=>$sentSMS]]);
+}
 
     public function edit($id)
     {
@@ -464,6 +505,14 @@ public function doctorDaySchedule(Request $request)
                 $appointment->save();
             });
 
+            // 🔔 إشعار بحسب الحالة المختارة
+            $appointment->refresh();
+            if ($request->status === 'cancelled') {
+                event(new AppointmentCancelled($appointment));
+            } else {
+                event(new AppointmentUpdated($appointment));
+            }
+
             Alert::success('تم تعديل بيانات الموعد بنجاح');
             ActivityLogger::activity($appointment_id.': تعديل موعد');
 
@@ -488,7 +537,7 @@ public function doctorDaySchedule(Request $request)
 
         try {
             DB::transaction(function () use ($appointment) {
-                $appointment->delete(); // Soft Delete أو حسب موديلك
+                $appointment->delete();
             });
 
             Alert::success('تم حذف الموعد');

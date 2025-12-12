@@ -44,7 +44,7 @@
             </tr>
           </thead>
           <tbody>
-            @forelse($appointments as $index => $appointment)
+            @forelse($appointments as $appointment)
               @php
                 $map = [
                   'scheduled'=>['محجوز','badge-scheduled'],
@@ -53,31 +53,39 @@
                   'no_show'  =>['لم يحضر','badge-noshow'],
                 ];
                 [$sTxt,$sBadge] = $map[$appointment->status] ?? [$appointment->status,'badge-scheduled'];
+                $enc = encrypt($appointment->id);
               @endphp
-              <tr>
-                <td>{{ $i + $index + 1 }}</td>
+              <tr id="row-{{ $appointment->id }}">
+                <td>{{ $loop->iteration }}</td>
                 <td>{{ $appointment->doctor?->full_name ?? '-' }}</td>
                 <td>{{ $appointment->patient?->full_name ?? '-' }}</td>
                 <td>{{ $appointment->service?->name ?? '-' }}</td>
-                <td>{{ $appointment->scheduled_at?->format('H:i') }}</td>
+                <td>{{ optional($appointment->scheduled_at)->format('H:i') }}</td>
                 <td>{{ $appointment->duration_minutes }} دقيقة</td>
-                <td><span class="badge {{ $sBadge }}">{{ $sTxt }}</span></td>
+                <td><span id="badge-{{ $appointment->id }}" class="badge {{ $sBadge }}">{{ $sTxt }}</span></td>
                 <td>
                   <div class="action-group">
-                    <a href="{{ route('appointments.show', encrypt($appointment->id)) }}" class="btn btn-info btn-sm action-btn">عرض</a>
+                    <a href="{{ route('appointments.show', $enc) }}" class="btn btn-info btn-sm action-btn">عرض</a>
+
                     @can('appointment-edit')
-                      @if($appointment->status === 'scheduled')
-                        <form action="{{ route('appointments.quickStatus', encrypt($appointment->id)) }}" method="POST" class="d-inline quick-complete-form">
-                          @csrf <input type="hidden" name="status" value="completed">
+                      @if(in_array($appointment->status, ['scheduled','confirmed','booked','pending']))
+                        {{-- تم --}}
+                        <form action="{{ route('appointments.quickStatus', $enc) }}" method="POST" class="d-inline quick-complete-form">
+                          @csrf
+                          <input type="hidden" name="status" value="completed">
                           <button type="button" class="btn btn-success btn-sm action-btn quick-complete-btn">كمّلي</button>
                         </form>
-                        <form action="{{ route('appointments.quickStatus', encrypt($appointment->id)) }}" method="POST" class="d-inline quick-noshow-form">
-                          @csrf <input type="hidden" name="status" value="no_show">
+
+                        {{-- لم يحضر --}}
+                        <form action="{{ route('appointments.quickStatus', $enc) }}" method="POST" class="d-inline quick-noshow-form">
+                          @csrf
+                          <input type="hidden" name="status" value="no_show">
                           <input type="hidden" name="reason" value="">
                           <button type="button" class="btn btn-default btn-sm action-btn quick-noshow-btn">لم يحضر</button>
                         </form>
                       @endif
-                      <a href="{{ route('appointments.edit', encrypt($appointment->id)) }}" class="btn btn-primary btn-sm action-btn">تعديل</a>
+
+                      <a href="{{ route('appointments.edit', $enc) }}" class="btn btn-primary btn-sm action-btn">تعديل</a>
                     @endcan
                   </div>
                 </td>
@@ -94,29 +102,57 @@
   </div>
 </div>
 
+{{-- SweetAlert2 (لو مش محمّل في اللAYOUT) --}}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
 <script>
 document.addEventListener('DOMContentLoaded',function(){
+
+  // زر "تم"
   document.querySelectorAll('.quick-complete-btn').forEach(btn=>{
     btn.addEventListener('click',e=>{
       e.preventDefault();
-      const form=btn.closest('form');
-      Swal.fire({title:'تحويل إلى مكتمل',text:'هل الزيارة تمت ويوجد سجل طبي؟',
-        icon:'question',showCancelButton:true,confirmButtonText:'كمّل',cancelButtonText:'رجوع',
-        confirmButtonColor:'#28a745',cancelButtonColor:'#6c757d'
-      }).then(r=>{ if(r.isConfirmed) form.submit(); });
+      const form = btn.closest('form');
+
+      Swal.fire({
+        title:'تحويل إلى مكتمل',
+        text:'هل الزيارة تمت ويوجد سجل طبي؟',
+        icon:'question',
+        showCancelButton:true,
+        confirmButtonText:'كمّل',
+        cancelButtonText:'رجوع',
+        confirmButtonColor:'#28a745'
+      }).then(r=>{
+        if (r.isConfirmed) form.submit();
+      });
     });
   });
 
+  // زر "لم يحضر"
   document.querySelectorAll('.quick-noshow-btn').forEach(btn=>{
     btn.addEventListener('click',e=>{
       e.preventDefault();
-      const form=btn.closest('form'); const reasonInput=form.querySelector('input[name="reason"]');
-      Swal.fire({title:'تحويل إلى لم يحضر',text:'سبب (اختياري):',input:'text',
-        showCancelButton:true,confirmButtonText:'تحويل',cancelButtonText:'رجوع',
-        confirmButtonColor:'#888',cancelButtonColor:'#6c757d'
-      }).then(r=>{ if(r.isConfirmed){ reasonInput.value=r.value||''; form.submit(); }});
+      const form = btn.closest('form');
+      const reasonInput = form.querySelector('input[name="reason"]');
+
+      Swal.fire({
+        title:'تحويل إلى لم يحضر',
+        text:'سبب (اختياري):',
+        input:'text',
+        inputAttributes:{ maxlength: 255 },
+        showCancelButton:true,
+        confirmButtonText:'تحويل',
+        cancelButtonText:'رجوع',
+        confirmButtonColor:'#777'
+      }).then(r=>{
+        if (r.isConfirmed){
+          reasonInput.value = r.value || '';
+          form.submit();
+        }
+      });
     });
   });
+
 });
 </script>
 @endsection

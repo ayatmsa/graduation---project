@@ -83,6 +83,17 @@ body{background:var(--bg);}
   font-weight:700;
 }
 
+/* NEW: Badge للحالة */
+.ev-badge{
+  display:inline-block;
+  padding:2px 6px;
+  border-radius:999px;
+  font-size:11px;
+  border:1px solid #d1d5db;
+  margin-inline-start:6px;
+  background:#fff;
+}
+
 /* Tooltip */
 .fc-tooltip{
   position:fixed;
@@ -194,10 +205,39 @@ document.addEventListener('DOMContentLoaded', function(){
   const showTip=(h,x,y)=>{ tip.innerHTML=h; tip.style.left=(x+12)+'px'; tip.style.top=(y+12)+'px'; tip.style.display='block';}
   const hideTip=()=> tip.style.display='none';
 
+  /* Helpers NEW */
+  const statusClass=(s)=>{
+    const k=String(s||'').toLowerCase();
+    return {
+      scheduled:'dot-scheduled',
+      completed:'dot-completed',
+      cancelled:'dot-cancelled',
+      no_show:'dot-noshow',
+      noshow:'dot-noshow'
+    }[k]||'dot-scheduled';
+  };
+
+  const statusLabel=(s)=>{
+    const k=String(s||'').toLowerCase();
+    return ({
+      scheduled:'محجوز',
+      booked:'محجوز',
+      confirmed:'مؤكّد',
+      completed:'مكتمل',
+      done:'مكتمل',
+      cancelled:'ملغى',
+      no_show:'لم يحضر',
+      noshow:'لم يحضر'
+    })[k] || s || 'محجوز';
+  };
+
+  const getName=(v)=> (typeof v==='object' && v!==null) ? (v.full_name||v.name||'-') : (v||'-');
+  const getService=(v)=> (typeof v==='object' && v!==null) ? (v.name||'-') : (v||'-');
+
   /* URL التصدير */
   const buildExcelUrl=()=> {
     const p=new URLSearchParams({
-      from:fFrom.value||'',    // لو فاضي → الكنترولر يصدر الكل
+      from:fFrom.value||'',
       to:fTo.value||'',
       doctor_id:fDoctor.value||'',
       status:fStatus.value||''
@@ -208,6 +248,7 @@ document.addEventListener('DOMContentLoaded', function(){
   /* FullCalendar */
   const cal=new FullCalendar.Calendar(el,{
     locale:'ar',
+    direction:'rtl',
     initialView:'dayGridMonth',
     height:'auto',
     dayMaxEvents:true,
@@ -221,55 +262,87 @@ document.addEventListener('DOMContentLoaded', function(){
 
     eventTimeFormat:{hour:'2-digit',minute:'2-digit',hour12:false},
 
+    /* NEW: محتوى الحدث (patient/service/doctor + Badge) */
     eventContent:function(arg){
-      const s=(arg.event.extendedProps.status||'').toLowerCase();
-      const dotClass={
-        scheduled:'dot-scheduled',
-        completed:'dot-completed',
-        cancelled:'dot-cancelled',
-        no_show:'dot-noshow'
-      }[s]||'dot-scheduled';
+      const ep=arg.event.extendedProps||{};
+      const status=ep.status||'scheduled';
+      const dotClass=statusClass(status);
+      const patient=getName(ep.patient||ep.patient_name);
+      const doctor =getName(ep.doctor||ep.doctor_name);
+      const service=getService(ep.service||ep.service_name);
 
-      const start=arg.event.start;
-      const end=arg.event.end;
+      const start=arg.event.start, end=arg.event.end;
       const fmt=d=>d?d.toLocaleTimeString('ar-LY',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
 
       const wrap=document.createElement('div');
       wrap.className='ev-row';
+
+      // اسم المريض (أولوية أعلى من title)
+      const primary = patient && patient!=='-' ? patient : (arg.event.title||'موعد');
+
       wrap.innerHTML=`
         <span class="ev-dot ${dotClass}"></span>
-        <span>${arg.event.title}</span>
+        <span>${primary}</span>
+        <span class="ev-badge">${statusLabel(status)}</span>
         ${start?`<span class="ev-time">${fmt(start)}${end?'–'+fmt(end):''}</span>`:''}
       `;
+
+      // سطر ثاني للخدمة + الدكتور
+      const sub=document.createElement('div');
+      sub.style.fontSize='12px';
+      sub.style.opacity='0.9';
+      sub.style.marginTop='2px';
+      sub.textContent = `${service !== '-' ? service : ''}${(doctor && doctor!=='-' ) ? (' • '+doctor) : ''}`;
+      wrap.appendChild(sub);
+
       return { domNodes:[wrap] };
     },
 
     eventDidMount:function(info){
-      const s=(info.event.extendedProps.status||'').toLowerCase();
-      const colors={
+      const ep=info.event.extendedProps||{};
+      const s=String(ep.status||'').toLowerCase();
+      const bg={
         scheduled:'var(--st-scheduled)',
         completed:'var(--st-completed)',
         cancelled:'var(--st-cancelled)',
-        no_show:'var(--st-noshow)'
-      };
-      info.el.style.background=colors[s];
-      info.el.style.borderColor=colors[s];
+        no_show:'var(--st-noshow)',
+        noshow:'var(--st-noshow)'
+      }[s] || 'var(--st-scheduled)';
+      info.el.style.background=bg;
+      info.el.style.borderColor=bg;
       info.el.style.color='#111';
 
-      /* Tooltip */
-      const p=info.event.extendedProps;
-      const html=`
-        <div><b>${info.event.title}</b></div>
-        <div>الطبيب: <b>${p.doctor||'-'}</b></div>
-        <div>الخدمة: <b>${p.service||'-'}</b></div>
-        <div>المريض: <b>${p.patient||'-'}</b></div>
-      `;
+      /* Tooltip (safe for strings or objects) */
+      const patient=getName(ep.patient||ep.patient_name);
+      const phone   =(typeof ep.patient==='object' && ep.patient)? (ep.patient.phone||'') : (ep.phone||'');
+      const doctor  =getName(ep.doctor||ep.doctor_name);
+      const service =getService(ep.service||ep.service_name);
+      const notes   =ep.notes||'';
+      const start   =info.event.start;
+      const end     =info.event.end;
+      const t=(d)=>d?d.toLocaleTimeString('ar-LY',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
 
-      info.el.addEventListener('mouseenter',e=>showTip(html,e.clientX,e.clientY));
-      info.el.addEventListener('mousemove',e=>showTip(html,e.clientX,e.clientY));
-      info.el.addEventListener('mouseleave',hideTip);
+      const html=`
+        <div style="text-align:right;direction:rtl">
+          <div><b>المريض:</b> ${patient}</div>
+          ${phone?`<div><b>الهاتف:</b> ${phone}</div>`:''}
+          ${doctor&&doctor!=='-'?`<div><b>الطبيب:</b> ${doctor}</div>`:''}
+          ${service&&service!=='-'?`<div><b>الخدمة:</b> ${service}</div>`:''}
+          <div><b>الحالة:</b> ${statusLabel(ep.status)}</div>
+          ${start?`<div><b>الوقت:</b> ${t(start)}${end?' – '+t(end):''}</div>`:''}
+          ${notes?`<div style="margin-top:6px"><b>ملاحظات:</b> ${notes}</div>`:''}
+        </div>
+      `;
+      const onEnter=(e)=>showTip(html,e.clientX,e.clientY);
+      const onMove=(e)=>showTip(html,e.clientX,e.clientY);
+      const onLeave=()=>hideTip();
+
+      info.el.addEventListener('mouseenter',onEnter);
+      info.el.addEventListener('mousemove',onMove);
+      info.el.addEventListener('mouseleave',onLeave);
     },
 
+    /* جلب الأحداث */
     events:async(range,success,failure)=>{
       try{
         const params=new URLSearchParams({
@@ -293,20 +366,13 @@ document.addEventListener('DOMContentLoaded', function(){
   cal.render();
 
   /* فلاتر */
-  applyBtn.addEventListener('click',()=> cal.refetchEvents());
-  resetBtn.addEventListener('click',()=>{
-    fFrom.value='';
-    fTo.value='';
-    cal.refetchEvents();
-  });
+  const refetch=()=> cal.refetchEvents();
+  applyBtn.addEventListener('click',refetch);
+  resetBtn.addEventListener('click',()=>{ fFrom.value=''; fTo.value=''; refetch(); });
+  fDoctor.addEventListener('change',refetch);
+  fStatus.addEventListener('change',refetch);
 
-  fDoctor.addEventListener('change',()=>cal.refetchEvents());
-  fStatus.addEventListener('change',()=>cal.refetchEvents());
-
-  /* Excel Export
-     ✅ لو التواريخ فاضية → الكنترولر يصدر الكـــل
-     ✅ لو محددة → يفلتر بالمدى
-  */
+  /* Excel */
   if(exportXlsx){
     exportXlsx.addEventListener('click',function(e){
       e.preventDefault();

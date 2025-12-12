@@ -12,6 +12,7 @@ class Appointment extends Model
 {
     use HasFactory, SoftDeletes;
 
+    
     protected $fillable = [
         'doctor_id','patient_id','service_id',
         'scheduled_at','duration_minutes',

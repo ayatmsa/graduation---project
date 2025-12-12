@@ -2,6 +2,7 @@
 
 namespace App\Console;
 
+use App\Console\Commands\MarkNoShowAppointments;
 use App\Jobs\MarkNoShowAppointmentsJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
@@ -12,10 +13,10 @@ class Kernel extends ConsoleKernel
      * Define the application's command schedule.
      */
     protected function schedule(Schedule $schedule): void
-    {
-               // يشغّل كل ساعة – مهلة 30 دقيقة
-        $schedule->job(new MarkNoShowAppointmentsJob(30))->hourly()->withoutOverlapping();
+        {
+                $schedule->job(new \App\Jobs\MarkNoShowAppointmentsJob())->everyFiveMinutes()->withoutOverlapping();
     }
+
 
     /**
      * Register the commands for the application.

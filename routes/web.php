@@ -176,7 +176,8 @@ Route::get('/reports/appointments.csv', [AppointmentReportController::class,'csv
 Route::get('/reports/appointments.xlsx', [AppointmentReportController::class,'excel'])
     ->name('reports.appointments.xlsx');
 
-
+    Route::post('/appointments/{enc}/notify-now', [AppointmentController::class, 'notifyNow'])
+         ->name('appointments.notifyNow');
 
     // صفحة مخطط الأسنان
     Route::get('/patients/{id}/dental-chart', [DentalChartController::class, 'index'])
