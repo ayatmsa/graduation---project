@@ -47,11 +47,13 @@ return new class extends Migration {
             // المستخدمين
             $table->unsignedInteger('created_by')->nullable();
             $table->unsignedInteger('updated_by')->nullable();
-
             $table->timestamps();
 
             // مفاتيح
             $table->index(['patient_id','doctor_id','status']);
+            $table->index(['appointment_id','status'], 'idx_visits_appt_status');
+            $table->index(['doctor_id','status'], 'idx_visits_doctor_status');
+            $table->index('patient_id', 'idx_visits_patient');
         });
     }
 

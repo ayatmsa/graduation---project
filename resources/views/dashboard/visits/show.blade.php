@@ -1,5 +1,5 @@
 @extends('layouts.dashboard_app')
-@section('title','زيارة #'.$visit->id)
+@section('title','زيارة #' . $visit->id)
 
 @section('content')
 <style>
@@ -11,6 +11,7 @@
 
 <div class="container-fluid">
 
+  {{-- رأس الصفحة --}}
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;margin-bottom:15px">
     <h3><i class="fa fa-stethoscope"></i> @yield('title')</h3>
 
@@ -21,15 +22,15 @@
         <i class="fa fa-user"></i> ملف المريض
       </a>
 
-      <a href="{{ route('patients.dentalChart', encrypt($visit->patient_id)) }}?visit_id={{$visit->id}}" 
+      <a href="{{ route('patients.dentalChart', encrypt($visit->patient_id)) }}?visit_id={{ $visit->id }}"
          class="btn btn-primary">🦷 مخطط الأسنان</a>
 
       @if($visit->status==='open')
-      @can('visit-close')
-      <button class="btn btn-danger" data-toggle="modal" data-target="#closeVisitModal">
-        <i class="fa fa-lock"></i> إقفال الزيارة
-      </button>
-      @endcan
+        @can('visit-close')
+        <button class="btn btn-danger" data-toggle="modal" data-target="#closeVisitModal">
+          <i class="fa fa-lock"></i> إقفال الزيارة
+        </button>
+        @endcan
       @endif
     </div>
   </div>
@@ -103,16 +104,19 @@
 
 </div>
 
-{{-- مودال إقفال --}}
+@endsection
+
+{{-- المودال (يوضع دائماً هنا) --}}
+@push('modals')
 @if($visit->status=='open')
 @can('visit-close')
-<div class="modal fade" id="closeVisitModal">
+<div class="modal fade" id="closeVisitModal" tabindex="-1" role="dialog" aria-hidden="true">
  <div class="modal-dialog"><div class="modal-content">
   <form action="{{ route('visits.close',$visit->id) }}" method="POST">
     @csrf
     <div class="modal-header">
+      <button type="button" class="close" data-dismiss="modal">&times;</button>
       <h4 class="modal-title">إقفال الزيارة</h4>
-      <button class="close" data-dismiss="modal">&times;</button>
     </div>
     <div class="modal-body">
       <textarea name="notes" class="form-control" placeholder="ملاحظات (اختياري)" rows="3"></textarea>
@@ -126,5 +130,4 @@
 </div>
 @endcan
 @endif
-
-@endsection
+@endpush

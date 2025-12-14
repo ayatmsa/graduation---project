@@ -229,6 +229,7 @@
 </div>
 
 {{-- مكتبات الجافاسكربت --}}
+{{-- مكتبات الجافاسكربت --}}
 <script src="{{ asset('assets/scripts/jquery.min.js') }}"></script>
 <script src="{{ asset('assets/scripts/modernizr.min.js') }}"></script>
 <script src="{{ asset('assets/plugin/bootstrap/js/bootstrap.min.js') }}"></script>
@@ -251,32 +252,27 @@
 jQuery(function ($) {
     $(document).on('click', '.main-menu li.has-sub > a', function (e) {
         e.preventDefault(); e.stopImmediatePropagation();
+
         const $parent  = $(this).parent('li.has-sub');
         const $submenu = $parent.children('.sub-menu');
+
         $parent.siblings('.has-sub.open')
             .removeClass('open active')
-            .children('.sub-menu').stop(true, true).slideUp(180);
+            .children('.sub-menu').stop().slideUp(180);
+
         $parent.toggleClass('open active');
-        $submenu.stop(true, true).slideToggle(180);
+        $submenu.stop().slideToggle(180);
     });
+
     $('li.has-sub.open > .sub-menu').show();
 });
 </script>
 
-{{-- ✅ سكربتات خاصة تُدفع من الصفحات (بعد باقي السكربتات) --}}
+{{-- سكربتات الصفحة --}}
 @stack('scripts')
-<script>
-  jQuery(function($){
-    // لو المودال داخل wrapper أو card، انقليه للـ body
-    var $m = $('#walkinModal');
-    if ($m.length) { $m.appendTo('body'); }
 
-    // جودة حياة: لما يفتح المودال ركّزي على أول حقل required
-    $('#walkinModal').on('shown.bs.modal', function(){
-      $(this).find('select, input, textarea').filter(':visible:first').focus();
-    });
-  });
-</script>
+{{-- مودالات الصفحة (تُوضع هنا دائماً داخل الـ body) --}}
+@stack('modals')
 
 </body>
 </html>

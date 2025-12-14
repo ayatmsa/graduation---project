@@ -9,18 +9,9 @@ use Illuminate\Support\Facades\Auth;
 class Visit extends Model
 {
     protected $fillable = [
-        'patient_id',
-        'doctor_id',
-        'appointment_id',
-        'service_id',
-        'visit_type',
-        'priority',
-        'status',
-        'started_at',
-        'ended_at',
-        'notes',
-        'created_by',
-        'updated_by'
+        'patient_id','doctor_id','appointment_id','service_id',
+        'visit_type','priority','status','started_at','ended_at',
+        'notes','created_by','updated_by'
     ];
 
     protected $casts = [
@@ -33,22 +24,12 @@ class Visit extends Model
     public function doctor(): BelongsTo { return $this->belongsTo(Doctor::class); }
     public function appointment(): BelongsTo { return $this->belongsTo(Appointment::class); }
     public function service(): BelongsTo { return $this->belongsTo(Service::class); }
+    public function medicalRecords(): HasMany { return $this->hasMany(MedicalRecord::class, 'visit_id'); }
 
-    // سجلات الزيارة
-    public function medicalRecords(): HasMany
-    {
-        return $this->hasMany(MedicalRecord::class, 'visit_id');
-    }
-
-    // أحداث تعبئة created_by / updated_by تلقائي
+    // تعبئة تلقائية
     protected static function booted()
     {
-        static::creating(function ($m) {
-            if (Auth::id()) $m->created_by = Auth::id();
-        });
-
-        static::updating(function ($m) {
-            if (Auth::id()) $m->updated_by = Auth::id();
-        });
+        static::creating(function ($m) { if (Auth::id()) $m->created_by = Auth::id(); });
+        static::updating(function ($m) { if (Auth::id()) $m->updated_by = Auth::id(); });
     }
 }

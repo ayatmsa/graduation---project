@@ -1,5 +1,4 @@
 <?php
-// app/Http/Controllers/Dashbored/VisitController.php
 
 namespace App\Http\Controllers\Dashbored;
 
@@ -22,32 +21,10 @@ class VisitController extends Controller
         $this->middleware('permission:visit-close',  ['only' => ['close']]);
     }
 
-    /* ===================== أدوات داخلية ===================== */
+    /* ---------------------------------------------------------
+     * أدوات مساعدة داخلية
+     * --------------------------------------------------------- */
 
-    /** يسمح للطبيب يشوف/يعدّل زياراته فقط */
-    private function ensureDoctorOwnsAppointment(Appointment $a): void
-    {
-        $user = Auth::user();
-        if ($user->hasRole('doctor')) {
-            $doctorId = $user->doctor?->id ?? Doctor::where('user_id',$user->id)->value('id');
-            if (!$doctorId || $a->doctor_id != $doctorId) {
-                abort(403, 'غير مسموح لك بهذا الإجراء.');
-            }
-        }
-    }
-
-    private function ensureDoctorOwnsVisit(Visit $v): void
-    {
-        $user = Auth::user();
-        if ($user->hasRole('doctor')) {
-            $doctorId = $user->doctor?->id ?? Doctor::where('user_id',$user->id)->value('id');
-            if (!$doctorId || $v->doctor_id != $doctorId) {
-                abort(403, 'غير مسموح لك بهذا الإجراء.');
-            }
-        }
-    }
-
-    /** يفكّ تشفير ID إن لزم (يدعم الرقم مباشرة أيضاً) */
     private function decryptId(string $enc): int
     {
         try {
@@ -58,55 +35,82 @@ class VisitController extends Controller
         }
     }
 
-    /* ===================== القائمة والعرض ===================== */
+    private function ensureDoctorVisitOwner(Visit $visit): void
+    {
+        $user = Auth::user();
+        if ($user->hasRole('doctor')) {
+            $doctorId = $user->doctor?->id ?? Doctor::where('user_id',$user->id)->value('id');
+            if (!$doctorId || $visit->doctor_id != $doctorId) {
+                abort(403, 'غير مسموح لك.');
+            }
+        }
+    }
 
-    /** قائمة الزيارات مع فلاتر حالة + بحث بالاسم + تقييد للطبيب */
+    private function ensureDoctorAppointmentOwner(Appointment $a): void
+    {
+        $user = Auth::user();
+        if ($user->hasRole('doctor')) {
+            $doctorId = $user->doctor?->id ?? Doctor::where('user_id',$user->id)->value('id');
+            if (!$doctorId || $a->doctor_id != $doctorId) {
+                abort(403, 'غير مسموح لك.');
+            }
+        }
+    }
+
+    /* ---------------------------------------------------------
+     * عرض القائمة
+     * --------------------------------------------------------- */
     public function index(Request $request)
     {
         $user     = Auth::user();
         $doctorId = null;
 
         if ($user->hasRole('doctor')) {
-            $doctorId = $user->doctor?->id ?? Doctor::where('user_id',$user->id)->value('id');
+            $doctorId = $user->doctor?->id ??
+                        Doctor::where('user_id',$user->id)->value('id');
         }
 
         $visits = Visit::with(['patient','doctor','appointment'])
-            ->when($doctorId, fn($q) => $q->where('doctor_id', $doctorId))
+            ->when($doctorId, fn($q)=>$q->where('doctor_id',$doctorId))
             ->when(
-                $request->filled('status') && in_array($request->status, ['open','closed','cancelled'], true),
-                fn($q)   => $q->where('status', $request->status)
+                $request->filled('status')
+                && in_array($request->status, ['open','closed','cancelled'], true),
+                fn($q)=>$q->where('status',$request->status)
             )
-            ->when($request->filled('q'), function ($q) use ($request) {
+            ->when($request->filled('q'), function($q) use ($request){
                 $term = trim($request->q);
-                $q->whereHas('patient', fn($qq) => $qq->where('full_name', 'like', "%{$term}%"));
+                $q->whereHas('patient', fn($qq)=>$qq->where('full_name','like',"%{$term}%"));
             })
             ->latest('id')
             ->paginate(20)
             ->withQueryString();
 
-        $isDoctorScoped = (bool) $doctorId;
-
         ActivityLogger::activity('عرض قائمة الزيارات');
-        return view('dashboard.visits.index', compact('visits', 'isDoctorScoped'));
+
+        return view('dashboard.visits.index', compact('visits'));
     }
 
-    /** عرض زيارة واحدة */
+    /* ---------------------------------------------------------
+     * عرض زيارة واحدة
+     * --------------------------------------------------------- */
     public function show($id)
     {
         $id    = $this->decryptId((string)$id);
+
         $visit = Visit::with([
             'patient','doctor','appointment',
             'medicalRecords' => fn($q)=>$q->latest(),
         ])->findOrFail($id);
 
-        $this->ensureDoctorOwnsVisit($visit);
-        ActivityLogger::activity($visit->id . ': عرض تفاصيل زيارة');
+        $this->ensureDoctorVisitOwner($visit);
+
+        ActivityLogger::activity($visit->id . ': عرض زيارة');
         return view('dashboard.visits.show', compact('visit'));
     }
 
-    /* ===================== بدء/إنشاء زيارة ===================== */
-
-    /** بدء زيارة من موعد موجود (يدعم ID مشفّر/مباشر) */
+    /* ---------------------------------------------------------
+     * بدء زيارة من موعد
+     * --------------------------------------------------------- */
     public function startFromAppointment(Request $request, $appointmentId)
     {
         $appointmentId = $this->decryptId((string)$appointmentId);
@@ -114,15 +118,20 @@ class VisitController extends Controller
         try {
             $visit = DB::transaction(function () use ($request, $appointmentId) {
 
-                $appointment = Appointment::with(['patient','doctor'])->findOrFail($appointmentId);
-                $this->ensureDoctorOwnsAppointment($appointment);
+                $appointment = Appointment::with(['patient','doctor'])
+                    ->findOrFail($appointmentId);
 
-                // لو فيه زيارة مفتوحة لنفس الموعد رجّعها
-                $existing = Visit::where('appointment_id',$appointment->id)->where('status','open')->first();
+                $this->ensureDoctorAppointmentOwner($appointment);
+
+                // 👈 منع تكرار زيارة مفتوحة لنفس الموعد
+                $existing = Visit::where('appointment_id',$appointment->id)
+                    ->where('status','open')
+                    ->lockForUpdate()
+                    ->first();
+
                 if ($existing) return $existing;
 
-                // إنشاء زيارة جديدة
-                return Visit::create([
+                $visit = Visit::create([
                     'patient_id'     => $appointment->patient_id,
                     'doctor_id'      => $appointment->doctor_id,
                     'appointment_id' => $appointment->id,
@@ -130,23 +139,28 @@ class VisitController extends Controller
                     'visit_type'     => 'normal',
                     'priority'       => 'medium',
                     'started_at'     => now(),
-                    'notes'          => $request->input('notes'),
+                    'notes'          => $request->notes,
                     'created_by'     => Auth::id(),
                 ]);
+
+                return $visit;
             });
 
-            Alert::success('تم بدء الزيارة بنجاح.');
-            ActivityLogger::activity(($visit->id).': بدء زيارة من موعد');
+            Alert::success('تم بدء الزيارة.');
+            ActivityLogger::activity($visit->id . ': بدء زيارة من موعد');
+
             return redirect()->route('visits.show', $visit->id);
 
         } catch (Throwable $e) {
             report($e);
-            Alert::warning('فشل بدء الزيارة: '.$e->getMessage());
-            return back()->with('error','فشل بدء الزيارة: '.$e->getMessage());
+            Alert::warning('خطأ: '.$e->getMessage());
+            return back();
         }
     }
 
-    /** إنشاء زيارة طارئة/بدون موعد (Walk-in) */
+    /* ---------------------------------------------------------
+     * إنشاء زيارة بدون موعد (Walk-in)
+     * --------------------------------------------------------- */
     public function storeWalkIn(Request $request)
     {
         $data = $request->validate([
@@ -157,11 +171,6 @@ class VisitController extends Controller
             'priority'           => ['required','in:low,medium,high'],
             'notes'              => ['nullable','string','max:2000'],
             'auto_create_record' => ['required','in:0,1'],
-        ],[
-            'patient_id.required' => 'اختر المريض.',
-            'doctor_id.required'  => 'اختر الطبيب.',
-            'visit_type.in'       => 'نوع الزيارة غير صحيح.',
-            'priority.in'         => 'أولوية الزيارة غير صحيحة.',
         ]);
 
         try {
@@ -179,17 +188,14 @@ class VisitController extends Controller
                     'created_by' => Auth::id(),
                 ]);
 
-                // إنشاء سجل طبي تلقائي (اختياري)
-                if ((string)$data['auto_create_record'] === "1") {
+                // 👈 إنشاء سجل طبي تلقائي لو مطلوب
+                if ($data['auto_create_record'] == "1") {
                     MedicalRecord::create([
                         'patient_id'     => $data['patient_id'],
                         'doctor_id'      => $data['doctor_id'],
-                        'appointment_id' => null,
-                        'visit_id'       => $visit->id, // ⬅️ اربطي السجل بالزيارة
+                        'visit_id'       => $visit->id,
                         'record_type'    => 'dental',
                         'chief_complaint'=> $data['notes'] ?? null,
-                        'diagnosis'      => null,
-                        'treatment_plan' => null,
                         'notes'          => 'سجل طبي منشأ تلقائياً مع زيارة Walk-in',
                         'created_by'     => Auth::id(),
                     ]);
@@ -198,20 +204,21 @@ class VisitController extends Controller
                 return $visit;
             });
 
-            Alert::success('تم إنشاء الزيارة بنجاح.');
-            ActivityLogger::activity(($visit->id).': إنشاء زيارة Walk-in');
+            Alert::success('تم إنشاء الزيارة.');
+            ActivityLogger::activity($visit->id . ': إنشاء زيارة Walk-in');
+
             return redirect()->route('visits.show', $visit->id);
 
         } catch (Throwable $e) {
             report($e);
-            Alert::warning('فشل إنشاء الزيارة: '.$e->getMessage());
-            return back()->with('error','فشل إنشاء الزيارة: '.$e->getMessage())->withInput();
+            Alert::warning('فشل: '.$e->getMessage());
+            return back()->withInput();
         }
     }
 
-    /* ===================== إقفال الزيارة ===================== */
-
-    /** إقفال الزيارة المفتوحة (مع ملاحظة اختيارية) */
+    /* ---------------------------------------------------------
+     * إقفال الزيارة
+     * --------------------------------------------------------- */
     public function close(Request $request, $id)
     {
         $id = $this->decryptId((string)$id);
@@ -222,33 +229,39 @@ class VisitController extends Controller
 
         try {
             DB::transaction(function () use ($request, $id) {
-                $visit = Visit::with(['appointment'])->where('id',$id)->where('status','open')->firstOrFail();
 
-                // حماية للطبيب
-                $this->ensureDoctorOwnsVisit($visit);
+                $visit = Visit::with(['appointment','medicalRecords'])
+                    ->where('id',$id)
+                    ->where('status','open')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $this->ensureDoctorVisitOwner($visit);
 
                 $visit->update([
                     'status'     => 'closed',
                     'ended_at'   => now(),
+                    'notes'      => $request->notes ?: $visit->notes,
                     'updated_by' => Auth::id(),
-                    'notes'      => $request->input('notes', $visit->notes),
                 ]);
 
-                // (اختياري) لو عندك منطق تحويل الموعد لمكتمل عند إقفال الزيارة
+                // 👈 لو فيه موعد مربوط + عنده سجل طبي = كمّليه
                 if ($visit->appointment && $visit->appointment->status === 'scheduled') {
-                    $visit->appointment->status = 'completed';
-                    $visit->appointment->save();
+                    if ($visit->medicalRecords()->exists()) {
+                        $visit->appointment->status = 'completed';
+                        $visit->appointment->save();
+                    }
                 }
             });
 
             Alert::success('تم إقفال الزيارة.');
-            ActivityLogger::activity($id.': إقفال زيارة');
+            ActivityLogger::activity($id . ': إقفال زيارة');
             return back();
 
         } catch (Throwable $e) {
             report($e);
-            Alert::warning('فشل إقفال الزيارة: '.$e->getMessage());
-            return back()->with('error','فشل إقفال الزيارة: '.$e->getMessage());
+            Alert::warning('فشل الإقفال: '.$e->getMessage());
+            return back();
         }
     }
 }
