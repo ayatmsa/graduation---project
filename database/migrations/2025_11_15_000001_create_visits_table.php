@@ -47,6 +47,10 @@ return new class extends Migration {
             // المستخدمين
             $table->unsignedInteger('created_by')->nullable();
             $table->unsignedInteger('updated_by')->nullable();
+             $table->text('cancel_reason')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
+            $table->unsignedInteger('cancelled_by')->nullable();
+            $table->softDeletes();
             $table->timestamps();
 
             // مفاتيح

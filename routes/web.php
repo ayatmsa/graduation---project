@@ -198,12 +198,25 @@ Route::get('/reports/appointments.xlsx', [AppointmentReportController::class,'ex
 
         // routes/web.php
 
+
+
+
 Route::prefix('visits')->name('visits.')->group(function () {
     Route::get('/',                 [VisitController::class,'index'])->name('index');
     Route::get('/{id}',             [VisitController::class,'show'])->name('show');
+
     Route::post('/start/{apptId}',  [VisitController::class,'startFromAppointment'])->name('startFromAppointment');
     Route::post('/walk-in',         [VisitController::class,'storeWalkIn'])->name('walkin');
+
     Route::post('/{id}/close',      [VisitController::class,'close'])->name('close');
+    Route::post('/{id}/cancel',     [VisitController::class,'cancel'])->name('cancel');
+    Route::post('/{id}/reopen',     [VisitController::class,'reopen'])->name('reopen');
+
+    // Soft-delete
+    Route::delete('/{id}',          [VisitController::class,'destroy'])->name('destroy');         // archive
+    Route::post('/{id}/restore',    [VisitController::class,'restore'])->name('restore');         // restore
+    Route::delete('/{id}/force',    [VisitController::class,'forceDelete'])->name('force');       // hard delete
 });
+
 
 });

@@ -1,3 +1,4 @@
+{{-- resources/views/dashboard/patients/show.blade.php --}}
 @extends('layouts.dashboard_app')
 @section('title','عرض بيانات مريض')
 
@@ -60,7 +61,9 @@
       @endcan
 
       @can('visit-create')
-      <button class="btn btn-primary" data-toggle="modal" data-target="#walkinModal"><i class="fa fa-bolt"></i> زيارة طارئة</button>
+      <button class="btn btn-primary" data-toggle="modal" data-target="#walkinModal">
+        <i class="fa fa-bolt"></i> زيارة طارئة
+      </button>
       @endcan
     </div>
   </div>
@@ -131,7 +134,9 @@
                 @if(isset($appointments) && $appointments->isNotEmpty())
                 <div class="table-responsive">
                   <table class="table table-striped table-bordered m-0">
-                    <thead><tr><th>#</th><th>الطبيب</th><th>الخدمة</th><th>التاريخ</th><th>الوقت</th><th>المدة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                    <thead>
+                      <tr><th>#</th><th>الطبيب</th><th>الخدمة</th><th>التاريخ</th><th>الوقت</th><th>المدة</th><th>الحالة</th><th>إجراءات</th></tr>
+                    </thead>
                     <tbody>
                       @foreach($appointments as $index => $appointment)
                         @php $statusText = ['scheduled'=>'محجوز','cancelled'=>'ملغى','completed'=>'مكتمل','no_show'=>'لم يحضر'][$appointment->status] ?? $appointment->status; @endphp
@@ -139,8 +144,8 @@
                           <td>{{ $index + 1 }}</td>
                           <td>{{ $appointment->doctor?->full_name ?? '—' }}</td>
                           <td>{{ $appointment->service?->name ?? '—' }}</td>
-                          <td>{{ $appointment->scheduled_at?->format('Y-m-d') }}</td>
-                          <td>{{ $appointment->scheduled_at?->format('H:i') }}</td>
+                          <td>{{ optional($appointment->scheduled_at)->format('Y-m-d') }}</td>
+                          <td>{{ optional($appointment->scheduled_at)->format('H:i') }}</td>
                           <td>{{ $appointment->duration_minutes }} دقيقة</td>
                           <td>{{ $statusText }}</td>
                           <td>
@@ -166,7 +171,9 @@
                 <div class="card-head" style="justify-content:space-between">
                   <div><i class="fa fa-file-medical-o"></i> السجلات الطبية</div>
                   @can('medical-record-create')
-                  <a class="btn btn-success btn-sm" href="{{ route('medical-records.create', ['patient_id' => $patient->id]) }}"><i class="fa fa-plus"></i> إضافة سجل</a>
+                  <a class="btn btn-success btn-sm" href="{{ route('medical-records.create', ['patient_id' => $patient->id]) }}">
+                    <i class="fa fa-plus"></i> إضافة سجل
+                  </a>
                   @endcan
                 </div>
                 @if($medicalRecords->isEmpty())
@@ -183,7 +190,7 @@
                             <td>{{ $record->doctor?->full_name }}</td>
                             <td>{{ \Illuminate\Support\Str::limit($record->chief_complaint, 25) }}</td>
                             <td>{{ \Illuminate\Support\Str::limit($record->diagnosis, 25) }}</td>
-                            <td>{{ $record->appointment? $record->appointment->scheduled_at : '—' }}</td>
+                            <td>{{ optional($record->appointment?->scheduled_at)->format('Y-m-d H:i') ?? '—' }}</td>
                             <td>
                               <a class="btn btn-xs btn-info" href="{{ route('medical-records.show', encrypt($record->id)) }}">عرض</a>
                               @can('medical-record-edit')
@@ -238,22 +245,16 @@
 
 {{-- مودال الزيارة الطارئة --}}
 @can('visit-create')
-{{-- مودال الزيارة الطارئة --}}
-<div class="modal fade" id="walkinModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="walkinModal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog" role="document">
 
-    <form method="POST" action="{{ route('visits.walkin') }}" class="modal-content">
+    <form id="walkinForm" method="POST" action="{{ route('visits.walkin') }}" class="modal-content">
       @csrf
-
       <input type="hidden" name="patient_id" value="{{ $patient->id }}">
 
       <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal">
-          <span>&times;</span>
-        </button>
-        <h4 class="modal-title">
-          <i class="fa fa-bolt"></i> إنشاء زيارة طارئة
-        </h4>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+        <h4 class="modal-title"><i class="fa fa-bolt"></i> إنشاء زيارة طارئة</h4>
       </div>
 
       <div class="modal-body">
@@ -261,18 +262,9 @@
         {{-- نوع الزيارة --}}
         <div class="form-group">
           <label>نوع الزيارة</label><br>
-
-          <label class="radio-inline">
-            <input type="radio" name="visit_type" value="normal" checked> عادية
-          </label>
-
-          <label class="radio-inline">
-            <input type="radio" name="visit_type" value="followup"> متابعة
-          </label>
-
-          <label class="radio-inline">
-            <input type="radio" name="visit_type" value="emergency"> طارئة
-          </label>
+          <label class="radio-inline"><input type="radio" name="visit_type" value="normal" checked> عادية</label>
+          <label class="radio-inline"><input type="radio" name="visit_type" value="followup"> متابعة</label>
+          <label class="radio-inline"><input type="radio" name="visit_type" value="emergency"> طارئة</label>
         </div>
 
         {{-- الأولوية --}}
@@ -286,18 +278,25 @@
           <small class="text-muted">الأولوية تساعد في فرز غرفة الانتظار.</small>
         </div>
 
-        {{-- الطبيب --}}
+        {{-- الطبيب (مع تعبئة للطبيب الحالي إن وُجد) --}}
+        @php
+          $auth = auth()->user();
+          $prefilledDocId = $auth?->doctor?->id ?? \App\Models\Doctor::where('user_id',$auth->id)->value('id');
+        @endphp
         <div class="form-group">
           <label>الطبيب <span class="text-danger">*</span></label>
-          <select name="doctor_id" class="form-control" required>
+          <select name="doctor_id" class="form-control" {{ $prefilledDocId ? 'disabled' : '' }} required>
             <option value="">اختر الطبيب</option>
             @foreach(\App\Models\Doctor::where('active',1)->orderBy('full_name')->get(['id','full_name']) as $doc)
-              <option value="{{ $doc->id }}">{{ $doc->full_name }}</option>
+              <option value="{{ $doc->id }}" @selected($prefilledDocId==$doc->id)>{{ $doc->full_name }}</option>
             @endforeach
           </select>
+          @if($prefilledDocId)
+            <input type="hidden" name="doctor_id" value="{{ $prefilledDocId }}">
+          @endif
         </div>
 
-        {{-- الخدمة --}}
+        {{-- الخدمة (اختياري) --}}
         <div class="form-group">
           <label>الخدمة (اختياري)</label>
           <select name="service_id" class="form-control">
@@ -326,7 +325,7 @@
       </div>
 
       <div class="modal-footer">
-        <button type="submit" class="btn btn-primary">
+        <button id="walkinSubmit" type="submit" class="btn btn-primary">
           <i class="fa fa-check"></i> حفظ
         </button>
         <button type="button" class="btn btn-default" data-dismiss="modal">إلغاء</button>
@@ -336,22 +335,26 @@
 
   </div>
 </div>
-
 @endcan
 @endsection
 
 @push('scripts')
 <script>
 (function(){
+  // لو المودال محبوس داخل عناصر لها transform، ننقله للـ body
+  $('#walkinModal').appendTo('body');
+
   var $modal = $('#walkinModal');
   var $form  = $('#walkinForm');
   var $btn   = $('#walkinSubmit');
 
+  // فوكس أول حقل مفيد
   $modal.on('shown.bs.modal', function(){
-    // فوكس أول حقل مفيد
-    $form.find('select[name="doctor_id"]').focus();
+    $form.find('select[name="doctor_id"], select, input, textarea')
+         .filter(':visible:first').focus();
   });
 
+  // ريست بعد الإغلاق + فك تعطيل الزر
   $modal.on('hidden.bs.modal', function(){
     if ($form.length && $form[0]) $form[0].reset();
     if ($btn.length){
@@ -360,7 +363,7 @@
     }
   });
 
-  // منع الدبل كليك
+  // منع الدبل كليك وإظهار سبينّر
   $form.on('submit', function(){
     if ($btn.length){
       $btn.data('_old', $btn.html());
