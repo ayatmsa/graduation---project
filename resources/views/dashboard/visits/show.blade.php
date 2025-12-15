@@ -1,3 +1,4 @@
+{{-- resources/views/dashboard/visits/show.blade.php --}}
 @extends('layouts.dashboard_app')
 @section('title','زيارة #'.$visit->id)
 
@@ -17,20 +18,30 @@
       <a class="btn btn-info" href="{{ route('patients.show', encrypt($visit->patient_id)) }}"><i class="fa fa-user"></i> ملف المريض</a>
       <a class="btn btn-primary" href="{{ route('patients.dentalChart', encrypt($visit->patient_id)) }}?visit_id={{ $visit->id }}">🦷 مخطط الأسنان</a>
 
+      {{-- إقفال --}}
       @can('visit-close')
-        @if(!$visit->deleted_at)
-          @if($visit->status==='open')
-            <button class="btn btn-warning js-close" data-id="{{ $visit->id }}"><i class="fa fa-lock"></i> إقفال</button>
-            <button class="btn btn-danger js-cancel" data-id="{{ $visit->id }}">إلغاء</button>
-          @elseif(in_array($visit->status,['closed','cancelled']))
-            <button class="btn btn-success js-reopen" data-id="{{ $visit->id }}">إعادة فتح</button>
-          @endif
+        @if($visit->status==='open' && !$visit->deleted_at)
+          <button class="btn btn-warning js-close" data-id="{{ $visit->id }}"><i class="fa fa-lock"></i> إقفال</button>
+        @endif
+      @endcan
+
+      {{-- إلغاء --}}
+      @can('visit-cancel')
+        @if($visit->status==='open' && !$visit->deleted_at)
+          <button class="btn btn-danger js-cancel" data-id="{{ $visit->id }}">إلغاء</button>
+        @endif
+      @endcan
+
+      {{-- إعادة فتح --}}
+      @can('visit-reopen')
+        @if(in_array($visit->status,['closed','cancelled']) && !$visit->deleted_at)
+          <button class="btn btn-success js-reopen" data-id="{{ $visit->id }}">إعادة فتح</button>
         @endif
       @endcan
     </div>
   </div>
 
-  {{-- بيانات --}}
+  {{-- بيانات الزيارة --}}
   <div class="box-content card">
     <h4><i class="fa fa-info-circle"></i> البيانات</h4>
     <div class="card-content">
@@ -38,15 +49,9 @@
         <div class="col-md-6"><div class="kv"><div class="k">المريض:</div><div>{{ $visit->patient->full_name }}</div></div></div>
         <div class="col-md-6"><div class="kv"><div class="k">الطبيب:</div><div>{{ $visit->doctor->full_name }}</div></div></div>
 
-        <div class="col-md-4"><div class="kv"><div class="k">نوع:</div><div class="pill">{{ $visit->visit_type }}</div></div></div>
-        <div class="col-md-4"><div class="kv"><div class="k">أولوية:</div><div class="pill">{{ $visit->priority }}</div></div></div>
-        <div class="col-md-4"><div class="kv"><div class="k">الحالة:</div>
-          <div>
-            @if($visit->status==='open')<span class="badge bg-success">مفتوحة</span>
-            @elseif($visit->status==='closed')<span class="badge bg-secondary">مقفلة</span>
-            @else <span class="badge bg-danger">ملغاة</span>@endif
-          </div>
-        </div></div>
+        <div class="col-md-4"><div class="kv"><div class="k">نوع:</div><div class="pill">{{ $visit->visit_type_label }}</div></div></div>
+        <div class="col-md-4"><div class="kv"><div class="k">أولوية:</div><div class="pill">{{ $visit->priority_label }}</div></div></div>
+        <div class="col-md-4"><div class="kv"><div class="k">الحالة:</div><div><span class="{{ $visit->status_badge_class }}">{{ $visit->status_label }}</span></div></div></div>
 
         <div class="col-md-6"><div class="kv"><div class="k">بداية:</div><div>{{ optional($visit->started_at)->format('Y-m-d H:i') }}</div></div></div>
         <div class="col-md-6"><div class="kv"><div class="k">نهاية:</div><div>{{ optional($visit->ended_at)->format('Y-m-d H:i') ?: '—' }}</div></div></div>
@@ -97,32 +102,35 @@
 @push('scripts')
 <script>
 (function(){
-  const token = '{{ csrf_token() }}';
-  function post(url, data = {}, method = 'POST'){
-    const f = document.createElement('form');
+  const token='{{ csrf_token() }}';
+  function post(url, data={}, method='POST'){
+    const f=document.createElement('form');
     f.method='POST'; f.action=url;
-    f.innerHTML = `<input type="hidden" name="_token" value="${token}">`;
-    if(method!=='POST') f.innerHTML += `<input type="hidden" name="_method" value="${method}">`;
-    for(const k in data) f.innerHTML += `<input type="hidden" name="${k}" value="${data[k]??''}">`;
+    f.innerHTML=`<input type="hidden" name="_token" value="${token}">`;
+    if(method!=='POST') f.innerHTML+=`<input type="hidden" name="_method" value="${method}">`;
+    for(const k in data){ f.innerHTML+=`<input type="hidden" name="${k}" value="${data[k]??''}">`; }
     document.body.appendChild(f); f.submit();
   }
 
+  // إقفال
   $(document).on('click','.js-close', function(){
-    const id = $(this).data('id');
+    const id=$(this).data('id');
     Swal.fire({title:'تأكيد الإقفال',icon:'warning',showCancelButton:true,confirmButtonText:'نعم',cancelButtonText:'تراجع'})
       .then(r=>{ if(r.isConfirmed) post(`{{ route('visits.close', ':id') }}`.replace(':id',id)); });
   });
 
+  // إلغاء
   $(document).on('click','.js-cancel', function(){
-    const id = $(this).data('id');
+    const id=$(this).data('id');
     Swal.fire({title:'إلغاء الزيارة',input:'text',inputLabel:'سبب الإلغاء (اختياري)',showCancelButton:true,confirmButtonText:'إلغاء',cancelButtonText:'تراجع',icon:'question'})
-      .then(r=>{ if(r.isConfirmed) post(`{{ route('visits.cancel', ':id') }}`.replace(':id',id), {reason:r.value||''}); });
+      .then(r=>{ if(r.isConfirmed) post(`{{ route('visits.cancel', ':id') }}`.replace(':id',id),{reason:r.value||''}); });
   });
 
+  // إعادة فتح
   $(document).on('click','.js-reopen', function(){
-    const id = $(this).data('id');
+    const id=$(this).data('id');
     Swal.fire({title:'إعادة فتح الزيارة',input:'text',inputLabel:'ملاحظة (اختياري)',showCancelButton:true,confirmButtonText:'إعادة فتح',cancelButtonText:'تراجع',icon:'info'})
-      .then(r=>{ if(r.isConfirmed) post(`{{ route('visits.reopen', ':id') }}`.replace(':id',id), {reason:r.value||''}); });
+      .then(r=>{ if(r.isConfirmed) post(`{{ route('visits.reopen', ':id') }}`.replace(':id',id),{reason:r.value||''}); });
   });
 })();
 </script>

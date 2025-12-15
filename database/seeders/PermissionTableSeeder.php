@@ -74,6 +74,11 @@ class PermissionTableSeeder extends Seeder
             'visit-list',
             'visit-create', 
             'visit-close',
+            'visit-cancel', 
+            'visit-reopen',
+            'visit-force-delete',
+            'visit-archive',
+            'visit-restore',
             
             // ===== Dental Chart (مخطط الأسنان) =====
             'dental-chart-view',

@@ -17,21 +17,18 @@
 <div class="box-content">
   <h3><i class="fa fa-notes-medical"></i> @yield('title')</h3>
 
-  {{-- الإحصائيات العليا السريعة --}}
+  {{-- الإحصائيات --}}
   <div class="stat-wrap">
     <div class="stat"><div class="k">مفتوحة اليوم</div><div>{{ $stats['open_today'] ?? 0 }}</div></div>
     <div class="stat"><div class="k">مقفلة اليوم</div><div>{{ $stats['closed_today'] ?? 0 }}</div></div>
     <div class="stat"><div class="k">ملغاة اليوم</div><div>{{ $stats['cancelled_today'] ?? 0 }}</div></div>
-
     <div class="stat"><div class="k">إجمالي اليوم</div><div>{{ $stats['total_today'] ?? 0 }}</div></div>
     <div class="stat"><div class="k">هذا الأسبوع</div><div>{{ $stats['total_week'] ?? 0 }}</div></div>
     <div class="stat"><div class="k">هذا الشهر</div><div>{{ $stats['total_month'] ?? 0 }}</div></div>
-
     <div class="stat"><div class="k">متوسط مدة اليوم (د)</div><div>{{ $avgDurationToday ?? 0 }}</div></div>
     <div class="stat"><div class="k">وسيط المدة اليوم (د)</div><div>{{ $medianDurationToday ?? 0 }}</div></div>
   </div>
 
-  {{-- توزيع الحالات + الأولويات --}}
   <div class="stat-wrap" style="margin-top:-4px">
     <div class="stat">
       <div class="k">توزيع الحالات (الكل)</div>
@@ -53,49 +50,9 @@
     </div>
   </div>
 
-  {{-- ترند آخر 7 أيام --}}
   <div class="box" style="margin:10px 0 14px">
     <h4><i class="fa fa-line-chart"></i> ترند آخر 7 أيام</h4>
     <canvas id="visitsTrend7" height="120"></canvas>
-  </div>
-
-  {{-- حسب الطبيب/الخدمة (اليوم) --}}
-  <div class="row" style="margin-bottom:10px">
-    <div class="col-md-6">
-      <div class="box">
-        <h4>اليوم حسب الطبيب</h4>
-        <div class="table-responsive">
-          <table class="table table-bordered table-striped m-0">
-            <thead><tr><th>الطبيب</th><th>عدد الزيارات</th></tr></thead>
-            <tbody>
-            @forelse($perDoctorToday ?? [] as $row)
-              <tr><td>{{ $row['doctor_name'] }}</td><td>{{ $row['count'] }}</td></tr>
-            @empty
-              <tr><td colspan="2" class="text-center text-muted">لا زيارات</td></tr>
-            @endforelse
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-md-6">
-      <div class="box">
-        <h4>اليوم حسب الخدمة</h4>
-        <div class="table-responsive">
-          <table class="table table-bordered table-striped m-0">
-            <thead><tr><th>الخدمة</th><th>عدد الزيارات</th></tr></thead>
-            <tbody>
-            @forelse($perServiceToday ?? [] as $row)
-              <tr><td>{{ $row['service_name'] }}</td><td>{{ $row['count'] }}</td></tr>
-            @empty
-              <tr><td colspan="2" class="text-center text-muted">لا زيارات</td></tr>
-            @endforelse
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
   </div>
 
   {{-- شريط علوي: إنشاء Walk-in + فلاتر --}}
@@ -110,10 +67,7 @@
         @endforeach
       </select>
 
-      @php
-        $auth  = auth()->user();
-        $docId = $auth?->doctor?->id ?? \App\Models\Doctor::where('user_id',$auth->id)->value('id');
-      @endphp
+      @php $auth  = auth()->user(); $docId = $auth?->doctor?->id ?? \App\Models\Doctor::where('user_id',$auth->id)->value('id'); @endphp
       <select name="doctor_id" class="form-control input-sm" {{ $docId ? 'disabled' : '' }} required>
         <option value="">الطبيب</option>
         @foreach(\App\Models\Doctor::where('active',1)->orderBy('full_name')->get(['id','full_name']) as $d)
@@ -170,7 +124,7 @@
     </form>
   </div>
 
-  {{-- الجدول الرئيسي --}}
+  {{-- الجدول --}}
   <div class="table-responsive">
     <table class="table table-bordered table-striped">
       <thead class="bg-primary text-white">
@@ -192,14 +146,9 @@
           <td>{{ $visits->firstItem()+$i }}</td>
           <td>{{ $v->patient->full_name ?? '—' }}</td>
           <td>{{ $v->doctor->full_name ?? '—' }}</td>
-          <td>{{ $v->visit_type }}</td>
-          <td>{{ $v->priority }}</td>
-          <td>
-            @if($v->status==='open') <span class="badge bg-success">مفتوحة</span>
-            @elseif($v->status==='closed') <span class="badge bg-secondary">مقفلة</span>
-            @else <span class="badge bg-danger">ملغاة</span>
-            @endif
-          </td>
+          <td>{{ $v->visit_type_label }}</td>
+          <td><span class="{{ $v->priority_badge_class }}">{{ $v->priority_label }}</span></td>
+          <td><span class="{{ $v->status_badge_class }}">{{ $v->status_label }}</span></td>
           <td>{{ optional($v->started_at)->format('Y-m-d H:i') }}</td>
           <td>{{ optional($v->ended_at)->format('Y-m-d H:i') }}</td>
           <td>
@@ -207,35 +156,51 @@
               <a href="{{ route('visits.show',$v->id) }}" class="btn btn-info btn-sm action-btn">عرض</a>
 
               @if(! (method_exists($v,'trashed') && $v->trashed()))
+                {{-- إقفال --}}
                 @can('visit-close')
                   @if($v->status==='open')
-                    {{-- إقفال --}}
                     <form action="{{ route('visits.close',$v->id) }}" method="POST" class="d-inline js__close_form">
                       @csrf
                       <button type="button" class="btn btn-warning btn-sm action-btn js__close_btn">إقفال</button>
                     </form>
-                    {{-- إلغاء (SweetAlert بدون مودال) --}}
+                  @endif
+                @endcan
+
+                {{-- إلغاء --}}
+                @can('visit-cancel')
+                  @if($v->status==='open')
                     <button type="button" class="btn btn-danger btn-sm action-btn js__cancel" data-id="{{ $v->id }}">إلغاء</button>
-                  @elseif(in_array($v->status,['closed','cancelled']))
-                    {{-- إعادة فتح (SweetAlert بدون مودال) --}}
+                  @endif
+                @endcan
+
+                {{-- إعادة فتح --}}
+                @can('visit-reopen')
+                  @if(in_array($v->status,['closed','cancelled']))
                     <button type="button" class="btn btn-success btn-sm action-btn js__reopen" data-id="{{ $v->id }}">إعادة فتح</button>
                   @endif
                 @endcan
 
                 {{-- أرشفة --}}
+                @can('visit-archive')
                 <form action="{{ route('visits.destroy',$v->id) }}" method="POST" class="d-inline js__archive">
                   @csrf @method('DELETE')
                   <button class="btn btn-outline-secondary btn-sm action-btn">أرشفة</button>
                 </form>
+                @endcan
               @else
-                {{-- استرجاع / حذف نهائي --}}
+                {{-- استرجاع --}}
+                @can('visit-restore')
                 <form action="{{ route('visits.restore',$v->id) }}" method="POST" class="d-inline js__restore">@csrf
                   <button class="btn btn-success btn-sm action-btn">استرجاع</button>
                 </form>
+                @endcan
+                {{-- حذف نهائي --}}
+                @can('visit-force-delete')
                 <form action="{{ route('visits.force',$v->id) }}" method="POST" class="d-inline js__force">
                   @csrf @method('DELETE')
                   <button class="btn btn-danger btn-sm action-btn">حذف نهائي</button>
                 </form>
+                @endcan
               @endif
             </div>
           </td>
@@ -251,7 +216,6 @@
 @endsection
 
 @push('scripts')
-{{-- Chart.js للترند --}}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 (function(){
@@ -267,35 +231,22 @@
     });
   }
 
-  // ============ SweetAlert Actions ============
-
+  // SweetAlert تأكيدات
   // إقفال
   document.querySelectorAll('.js__close_btn').forEach(function(btn){
     btn.addEventListener('click', function(){
       var form = btn.closest('form');
-      Swal.fire({
-        title: "تأكيد الإقفال",
-        text: "هل تريد إقفال هذه الزيارة؟",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "نعم",
-        cancelButtonText: "لا"
-      }).then(function(res){ if(res.isConfirmed){ form.submit(); } });
+      Swal.fire({title:"تأكيد الإقفال",text:"هل تريد إقفال هذه الزيارة؟",icon:"warning",showCancelButton:true,confirmButtonText:"نعم",cancelButtonText:"لا"})
+        .then(function(res){ if(res.isConfirmed){ form.submit(); } });
     });
   });
 
-  // إلغاء (سبب اختياري)
+  // إلغاء
   document.querySelectorAll('.js__cancel').forEach(function(btn){
     btn.addEventListener('click', function(){
       Swal.fire({
-        title: "إلغاء الزيارة",
-        input: "text",
-        inputLabel: "سبب الإلغاء (اختياري)",
-        inputPlaceholder: "اكتبي السبب...",
-        showCancelButton: true,
-        confirmButtonText: "إلغاء",
-        cancelButtonText: "رجوع",
-        icon: "warning"
+        title:"إلغاء الزيارة",input:"text",inputLabel:"سبب الإلغاء (اختياري)",inputPlaceholder:"اكتبي السبب...",
+        showCancelButton:true,confirmButtonText:"إلغاء",cancelButtonText:"رجوع",icon:"warning"
       }).then(function(result){
         if(result.isConfirmed){
           var reason = (result.value || '').toString();
@@ -310,18 +261,12 @@
     });
   });
 
-  // إعادة فتح (سبب اختياري)
+  // إعادة فتح
   document.querySelectorAll('.js__reopen').forEach(function(btn){
     btn.addEventListener('click', function(){
       Swal.fire({
-        title: "إعادة فتح الزيارة",
-        input: "text",
-        inputLabel: "سبب إعادة الفتح (اختياري)",
-        inputPlaceholder: "سبب إعادة الفتح...",
-        showCancelButton: true,
-        confirmButtonText: "فتح",
-        cancelButtonText: "رجوع",
-        icon: "question"
+        title:"إعادة فتح الزيارة",input:"text",inputLabel:"سبب إعادة الفتح (اختياري)",inputPlaceholder:"سبب إعادة الفتح...",
+        showCancelButton:true,confirmButtonText:"فتح",cancelButtonText:"رجوع",icon:"question"
       }).then(function(result){
         if(result.isConfirmed){
           var reason = (result.value || '').toString();
@@ -337,52 +282,31 @@
   });
 
   // أرشفة
-  document.querySelectorAll('.js__archive').forEach(function(form){
-    form.addEventListener('submit', function(e){
-      e.preventDefault();
-      var self = this;
-      Swal.fire({
-        title: "تأكيد الأرشفة",
-        text: "ستُنقل الزيارة للأرشيف (Soft Delete).",
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonText: "تأكيد",
-        cancelButtonText: "إلغاء"
-      }).then(function(res){ if(res.isConfirmed){ self.submit(); } });
+  document.querySelectorAll('.js__archive').forEach(function(f){
+    f.addEventListener('submit', function(e){
+      e.preventDefault(); var self=this;
+      Swal.fire({title:"تأكيد الأرشفة",text:"ستُنقل الزيارة للأرشيف (Soft Delete).",icon:"question",showCancelButton:true,confirmButtonText:"تأكيد",cancelButtonText:"إلغاء"})
+        .then(function(res){ if(res.isConfirmed){ self.submit(); } });
     });
   });
 
   // استرجاع
-  document.querySelectorAll('.js__restore').forEach(function(form){
-    form.addEventListener('submit', function(e){
-      e.preventDefault();
-      var self = this;
-      Swal.fire({
-        title: "استرجاع الزيارة؟",
-        icon: "info",
-        showCancelButton: true,
-        confirmButtonText: "استرجاع",
-        cancelButtonText: "إلغاء"
-      }).then(function(res){ if(res.isConfirmed){ self.submit(); } });
+  document.querySelectorAll('.js__restore').forEach(function(f){
+    f.addEventListener('submit', function(e){
+      e.preventDefault(); var self=this;
+      Swal.fire({title:"استرجاع الزيارة؟",icon:"info",showCancelButton:true,confirmButtonText:"استرجاع",cancelButtonText:"إلغاء"})
+        .then(function(res){ if(res.isConfirmed){ self.submit(); } });
     });
   });
 
   // حذف نهائي
-  document.querySelectorAll('.js__force').forEach(function(form){
-    form.addEventListener('submit', function(e){
-      e.preventDefault();
-      var self = this;
-      Swal.fire({
-        title: "حذف نهائي؟",
-        text: "لا يمكن التراجع عن هذا الإجراء.",
-        icon: "error",
-        showCancelButton: true,
-        confirmButtonText: "حذف",
-        cancelButtonText: "إلغاء"
-      }).then(function(res){ if(res.isConfirmed){ self.submit(); } });
+  document.querySelectorAll('.js__force').forEach(function(f){
+    f.addEventListener('submit', function(e){
+      e.preventDefault(); var self=this;
+      Swal.fire({title:"حذف نهائي؟",text:"لا يمكن التراجع عن هذا الإجراء.",icon:"error",showCancelButton:true,confirmButtonText:"حذف",cancelButtonText:"إلغاء"})
+        .then(function(res){ if(res.isConfirmed){ self.submit(); } });
     });
   });
-
 })();
 </script>
 @endpush

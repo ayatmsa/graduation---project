@@ -1,4 +1,5 @@
 <?php
+// app/Http/Controllers/Dashbored/VisitController.php
 
 namespace App\Http\Controllers\Dashbored;
 
@@ -16,12 +17,40 @@ class VisitController extends Controller
 
     public function __construct()
     {
-        $this->middleware('permission:visit-list',   ['only' => ['index','show']]);
-        $this->middleware('permission:visit-create', ['only' => ['startFromAppointment','storeWalkIn']]);
-        $this->middleware('permission:visit-close',  ['only' => ['close','cancel','reopen']]);
+        // عرض
+        $this->middleware('permission:visit-list', [
+            'only' => ['index','show']
+        ]);
+
+        // إنشاء
+        $this->middleware('permission:visit-create', [
+            'only' => ['startFromAppointment','storeWalkIn']
+        ]);
+
+        // إجراءات الحالة
+        $this->middleware('permission:visit-close', [
+            'only' => ['close']
+        ]);
+        $this->middleware('permission:visit-cancel', [
+            'only' => ['cancel']
+        ]);
+        $this->middleware('permission:visit-reopen', [
+            'only' => ['reopen']
+        ]);
+
+        // الأرشفة/الاسترجاع/الحذف النهائي
+        $this->middleware('permission:visit-archive', [
+            'only' => ['destroy']
+        ]);
+        $this->middleware('permission:visit-restore', [
+            'only' => ['restore']
+        ]);
+        $this->middleware('permission:visit-force-delete', [
+            'only' => ['forceDelete']
+        ]);
     }
 
-    /* ============= Helpers ============= */
+    /* ================= Helpers ================= */
 
     private function decryptId(string $enc): int
     {
@@ -51,143 +80,130 @@ class VisitController extends Controller
         if ($did && $a->doctor_id != $did) abort(403, 'غير مسموح.');
     }
 
-    /* ============= Index ============= */
+    /* ================= Index ================= */
 
-  public function index(Request $r)
-{
-    try {
-        $doctorId = $this->currentDoctorIdOrNull();
+    public function index(Request $r)
+    {
+        try {
+            $doctorId   = $this->currentDoctorIdOrNull();
+            $today      = now()->toDateString();
+            $startWeek  = now()->startOfWeek();
+            $startMonth = now()->startOfMonth();
 
-        // نقاط زمنية
-        $today      = now()->toDateString();
-        $startWeek  = now()->startOfWeek();  // الإثنين افتراضاً
-        $startMonth = now()->startOfMonth();
+            // إحصائيات عامة
+            $stats = [
+                'open_today'      => Visit::whereDate('started_at',$today)->where('status','open')->count(),
+                'closed_today'    => Visit::whereDate('ended_at',$today)->where('status','closed')->count(),
+                'cancelled_today' => Visit::whereDate('updated_at',$today)->where('status','cancelled')->count(),
 
-        // 1) إحصائيات عامة "اليوم/الأسبوع/الشهر"
-        $stats = [
-            'open_today'      => Visit::whereDate('started_at',$today)->where('status','open')->count(),
-            'closed_today'    => Visit::whereDate('ended_at',$today)->where('status','closed')->count(),
-            'cancelled_today' => Visit::whereDate('updated_at',$today)->where('status','cancelled')->count(),
+                'total_today'     => Visit::whereDate('started_at',$today)->count(),
+                'total_week'      => Visit::where('started_at','>=',$startWeek)->count(),
+                'total_month'     => Visit::where('started_at','>=',$startMonth)->count(),
+            ];
 
-            'total_today'     => Visit::whereDate('started_at',$today)->count(),
-            'total_week'      => Visit::where('started_at','>=',$startWeek)->count(),
-            'total_month'     => Visit::where('started_at','>=',$startMonth)->count(),
-        ];
+            // توزيع الحالات
+            $statusDistribution = Visit::select('status', DB::raw('COUNT(*) c'))
+                ->groupBy('status')->pluck('c','status')->toArray();
 
-        // 2) توزيع الحالات (Overall + اليوم)
-        $statusDistribution = Visit::select('status', DB::raw('COUNT(*) as c'))
-            ->groupBy('status')->pluck('c','status')->toArray();
+            $statusDistributionToday = Visit::select('status', DB::raw('COUNT(*) c'))
+                ->whereDate('started_at',$today)->groupBy('status')->pluck('c','status')->toArray();
 
-        $statusDistributionToday = Visit::select('status', DB::raw('COUNT(*) as c'))
-            ->whereDate('started_at',$today)->groupBy('status')->pluck('c','status')->toArray();
+            // مفتوحة حسب الأولوية
+            $openByPriority = Visit::select('priority', DB::raw('COUNT(*) c'))
+                ->where('status','open')->groupBy('priority')->pluck('c','priority')->toArray();
 
-        // 3) مفتوحة حسب الأولوية (الآن)
-        $openByPriority = Visit::select('priority', DB::raw('COUNT(*) as c'))
-            ->where('status','open')->groupBy('priority')->pluck('c','priority')->toArray();
+            // متوسط/وسيط مدة الزيارات المقفلة اليوم (بالدقائق)
+            $closedTodayDurations = Visit::where('status','closed')
+                ->whereDate('ended_at',$today)
+                ->whereNotNull('started_at')->whereNotNull('ended_at')
+                ->select(DB::raw('TIMESTAMPDIFF(MINUTE, started_at, ended_at) as mins'))
+                ->pluck('mins')->filter()->values();
 
-        // 4) مدة الزيارة (المقفلة فقط) — المتوسط/الوسيط بالدقائق
-        //   ملاحظة: لو DB MySQL، TIMESTAMPDIFF بالدقائق مناسب
-        $closedTodayDurations = Visit::where('status','closed')
-            ->whereDate('ended_at',$today)
-            ->whereNotNull('started_at')
-            ->whereNotNull('ended_at')
-            ->select(DB::raw('TIMESTAMPDIFF(MINUTE, started_at, ended_at) as mins'))
-            ->pluck('mins')->filter()->values();
+            $avgDurationToday    = $closedTodayDurations->avg() ? round($closedTodayDurations->avg(),1) : 0;
+            $medianDurationToday = $closedTodayDurations->median() ?? 0;
 
-        $avgDurationToday   = $closedTodayDurations->avg() ? round($closedTodayDurations->avg(),1) : 0;
-        $medianDurationToday= $closedTodayDurations->median() ?? 0;
+            // حسب الطبيب/الخدمة اليوم
+            $perDoctorToday = Visit::with('doctor:id,full_name')
+                ->whereDate('started_at',$today)
+                ->select('doctor_id', DB::raw('COUNT(*) visits'))
+                ->groupBy('doctor_id')->get()->map(fn($r)=>[
+                    'doctor_id'=>$r->doctor_id,
+                    'doctor_name'=>optional($r->doctor)->full_name ?: '—',
+                    'count'=>(int)$r->visits,
+                ])->values();
 
-        // 5) حسب الطبيب (اليوم)
-        $perDoctorToday = Visit::with('doctor:id,full_name')
-            ->whereDate('started_at',$today)
-            ->select('doctor_id', DB::raw('COUNT(*) as visits'))
-            ->groupBy('doctor_id')->get()
-            ->map(function($row){ return [
-                'doctor_id'   => $row->doctor_id,
-                'doctor_name' => optional($row->doctor)->full_name ?: '—',
-                'count'       => (int)$row->visits,
-            ];})->values();
+            $perServiceToday = Visit::with('service:id,name')
+                ->whereDate('started_at',$today)
+                ->select('service_id', DB::raw('COUNT(*) visits'))
+                ->groupBy('service_id')->get()->map(fn($r)=>[
+                    'service_id'=>$r->service_id,
+                    'service_name'=>optional($r->service)->name ?: '—',
+                    'count'=>(int)$r->visits,
+                ])->values();
 
-        // 6) حسب الخدمة (اليوم)
-        $perServiceToday = Visit::with('service:id,name')
-            ->whereDate('started_at',$today)
-            ->select('service_id', DB::raw('COUNT(*) as visits'))
-            ->groupBy('service_id')->get()
-            ->map(function($row){ return [
-                'service_id'   => $row->service_id,
-                'service_name' => optional($row->service)->name ?: '—',
-                'count'        => (int)$row->visits,
-            ];})->values();
+            // ترند 7 أيام
+            $last7 = Visit::select(DB::raw('DATE(started_at) d'), DB::raw('COUNT(*) c'))
+                ->where('started_at','>=', now()->subDays(6)->startOfDay())
+                ->groupBy(DB::raw('DATE(started_at)'))->orderBy('d')->get()
+                ->pluck('c','d')->toArray();
 
-        // 7) ترند آخر 7 أيام (عدد الزيارات يومياً)
-        $last7 = Visit::select(DB::raw('DATE(started_at) as d'), DB::raw('COUNT(*) as c'))
-            ->where('started_at','>=', now()->subDays(6)->startOfDay())
-            ->groupBy(DB::raw('DATE(started_at)'))
-            ->orderBy('d')
-            ->get()
-            ->pluck('c','d')->toArray();
+            $trendLabels = [];
+            $trendCounts = [];
+            for($i=6;$i>=0;$i--){
+                $day = now()->subDays($i)->toDateString();
+                $trendLabels[] = $day;
+                $trendCounts[] = (int)($last7[$day] ?? 0);
+            }
 
-        // تأكد من وجود كل الأيام حتى لو صفر
-        $trendLabels = [];
-        $trendCounts = [];
-        for($i=6; $i>=0; $i--){
-            $day = now()->subDays($i)->toDateString();
-            $trendLabels[] = $day;
-            $trendCounts[] = (int)($last7[$day] ?? 0);
+            // القائمة + فلاتر + فلترة طبيب (لو دكتور)
+            $base = Visit::with(['patient','doctor','appointment'])
+                ->when($doctorId, fn($q)=>$q->where('doctor_id',$doctorId));
+
+            if ($r->boolean('trashed')) $base->onlyTrashed();
+
+            $visits = $base
+                ->when(
+                    $r->filled('status') && in_array($r->status, ['open','closed','cancelled'], true),
+                    fn($q)=>$q->where('status',$r->status)
+                )
+                ->when($r->filled('q'), function($q) use ($r){
+                    $term = trim($r->q);
+                    $q->whereHas('patient', fn($qq)=>$qq->where('full_name','like',"%{$term}%"));
+                })
+                ->latest('id')->paginate(20)->withQueryString();
+
+            ActivityLogger::activity('عرض قائمة الزيارات');
+
+            return view('dashboard.visits.index', compact(
+                'visits','stats',
+                'statusDistribution','statusDistributionToday',
+                'openByPriority','avgDurationToday','medianDurationToday',
+                'perDoctorToday','perServiceToday',
+                'trendLabels','trendCounts'
+            ));
+        } catch (Throwable $e) {
+            report($e);
+            Alert::warning('تعذّر تحميل الزيارات: '.$e->getMessage());
+            return back();
         }
-
-        // ====== القائمة مع الفلاتر و(اختياري) الطبيب الحالي ======
-        $base = Visit::with(['patient','doctor','appointment'])
-            ->when($doctorId, fn($q)=>$q->where('doctor_id',$doctorId));
-
-        if ($r->boolean('trashed')) $base->onlyTrashed();
-
-        $visits = $base
-            ->when(
-                $r->filled('status') && in_array($r->status, ['open','closed','cancelled'], true),
-                fn($q)=>$q->where('status',$r->status)
-            )
-            ->when($r->filled('q'), function($q) use ($r){
-                $term = trim($r->q);
-                $q->whereHas('patient', fn($qq)=>$qq->where('full_name','like',"%{$term}%"));
-            })
-            ->latest('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        ActivityLogger::activity('عرض قائمة الزيارات');
-
-        // مررنا كل شيء للواجهة
-        return view('dashboard.visits.index', compact(
-            'visits','stats',
-            'statusDistribution','statusDistributionToday',
-            'openByPriority','avgDurationToday','medianDurationToday',
-            'perDoctorToday','perServiceToday',
-            'trendLabels','trendCounts'
-        ));
-
-    } catch (Throwable $e) {
-        report($e);
-        Alert::warning('تعذّر تحميل الزيارات: '.$e->getMessage());
-        return back();
     }
-}
 
-
-    /* ============= Show ============= */
+    /* ================= Show ================= */
 
     public function show($id)
     {
         try {
             $id = $this->decryptId((string)$id);
-            $visit = Visit::with(['patient','doctor','appointment','medicalRecords'=>fn($q)=>$q->latest()])
-                     ->withTrashed()->findOrFail($id);
+
+            $visit = Visit::with([
+                'patient','doctor','appointment',
+                'medicalRecords'=>fn($q)=>$q->latest()
+            ])->withTrashed()->findOrFail($id);
 
             $this->ensureDoctorOwnsVisit($visit);
 
             ActivityLogger::activity($visit->id . ': عرض زيارة');
             return view('dashboard.visits.show', compact('visit'));
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('تعذّر عرض الزيارة: '.$e->getMessage());
@@ -195,7 +211,7 @@ class VisitController extends Controller
         }
     }
 
-    /* ============= Start from Appointment ============= */
+    /* =========== Start from Appointment =========== */
 
     public function startFromAppointment(Request $r, $appointmentId)
     {
@@ -206,8 +222,8 @@ class VisitController extends Controller
                 $appt = Appointment::with(['patient','doctor'])->findOrFail($appointmentId);
                 $this->ensureDoctorOwnsAppointment($appt);
 
-                $existing = Visit::where('appointment_id',$appt->id)->where('status','open')
-                                ->lockForUpdate()->first();
+                $existing = Visit::where('appointment_id',$appt->id)
+                    ->where('status','open')->lockForUpdate()->first();
                 if ($existing) return $existing;
 
                 return Visit::create([
@@ -226,7 +242,6 @@ class VisitController extends Controller
             Alert::success('تم بدء الزيارة.');
             ActivityLogger::activity($visit->id . ': بدء زيارة من موعد');
             return redirect()->route('visits.show', $visit->id);
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل بدء الزيارة: '.$e->getMessage());
@@ -234,7 +249,7 @@ class VisitController extends Controller
         }
     }
 
-    /* ============= Walk-in ============= */
+    /* ================= Walk-in ================= */
 
     public function storeWalkIn(Request $r)
     {
@@ -250,7 +265,6 @@ class VisitController extends Controller
 
         try {
             $visit = DB::transaction(function () use ($data) {
-
                 $visit = Visit::create([
                     'patient_id' => $data['patient_id'],
                     'doctor_id'  => $data['doctor_id'],
@@ -274,14 +288,12 @@ class VisitController extends Controller
                         'created_by'      => Auth::id(),
                     ]);
                 }
-
                 return $visit;
             });
 
             Alert::success('تم إنشاء الزيارة.');
             ActivityLogger::activity($visit->id . ': إنشاء زيارة Walk-in');
             return redirect()->route('visits.show', $visit->id);
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل إنشاء الزيارة: '.$e->getMessage());
@@ -289,7 +301,7 @@ class VisitController extends Controller
         }
     }
 
-    /* ============= Close / Cancel / Reopen ============= */
+    /* =========== Close / Cancel / Reopen =========== */
 
     public function close(Request $r, $id)
     {
@@ -299,8 +311,8 @@ class VisitController extends Controller
         try {
             DB::transaction(function () use ($r, $id) {
                 $visit = Visit::where('id',$id)->where('status','open')
-                              ->with(['appointment','medicalRecords'])
-                              ->lockForUpdate()->firstOrFail();
+                    ->with(['appointment','medicalRecords'])
+                    ->lockForUpdate()->firstOrFail();
 
                 $this->ensureDoctorOwnsVisit($visit);
 
@@ -322,7 +334,6 @@ class VisitController extends Controller
             Alert::success('تم إقفال الزيارة.');
             ActivityLogger::activity($id . ': إقفال زيارة');
             return back();
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل الإقفال: '.$e->getMessage());
@@ -338,7 +349,7 @@ class VisitController extends Controller
         try {
             DB::transaction(function () use ($r, $id) {
                 $visit = Visit::where('id',$id)->whereIn('status',['open','closed'])
-                              ->lockForUpdate()->firstOrFail();
+                    ->lockForUpdate()->firstOrFail();
 
                 $this->ensureDoctorOwnsVisit($visit);
 
@@ -353,7 +364,6 @@ class VisitController extends Controller
             Alert::success('تم إلغاء الزيارة.');
             ActivityLogger::activity($id . ': إلغاء زيارة');
             return back();
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل الإلغاء: '.$e->getMessage());
@@ -369,11 +379,11 @@ class VisitController extends Controller
         try {
             DB::transaction(function () use ($r, $id) {
                 $visit = Visit::where('id',$id)->whereIn('status',['closed','cancelled'])
-                              ->lockForUpdate()->firstOrFail();
+                    ->lockForUpdate()->firstOrFail();
 
                 $this->ensureDoctorOwnsVisit($visit);
 
-                // (سياسة بسيطة) اسمحي بإعادة الفتح فقط لو مازال اليوم نفسه
+                // مثال سياسة: إعادة الفتح في نفس اليوم فقط
                 if (optional($visit->ended_at)->isBefore(now()->startOfDay())) {
                     abort(422,'لا يمكن إعادة الفتح بعد يوم الإقفال/الإلغاء.');
                 }
@@ -390,7 +400,6 @@ class VisitController extends Controller
             Alert::success('تمت إعادة فتح الزيارة.');
             ActivityLogger::activity($id . ': إعادة فتح زيارة');
             return back();
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل إعادة الفتح: '.$e->getMessage());
@@ -398,7 +407,7 @@ class VisitController extends Controller
         }
     }
 
-    /* ============= Soft Delete / Restore / Force ============= */
+    /* =========== Soft Delete / Restore / Force =========== */
 
     public function destroy($id)
     {
@@ -412,7 +421,6 @@ class VisitController extends Controller
             Alert::success('تمت أرشفة الزيارة.');
             ActivityLogger::activity($id . ': أرشفة زيارة');
             return back();
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل الأرشفة: '.$e->getMessage());
@@ -432,7 +440,6 @@ class VisitController extends Controller
             Alert::success('تم الاسترجاع.');
             ActivityLogger::activity($id . ': استرجاع زيارة');
             return back();
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل الاسترجاع: '.$e->getMessage());
@@ -452,7 +459,6 @@ class VisitController extends Controller
             Alert::success('تم الحذف النهائي.');
             ActivityLogger::activity($id . ': حذف نهائي لزيارة');
             return back();
-
         } catch (Throwable $e) {
             report($e);
             Alert::warning('فشل الحذف النهائي: '.$e->getMessage());
