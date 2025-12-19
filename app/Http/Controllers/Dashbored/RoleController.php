@@ -30,15 +30,15 @@ class RoleController extends Controller
 
     public function create()
     {
-        $permission = Permission::get();
+        $permission = Permission::orderBy('name')->get();
         return view('dashboard.roles.create', compact('permission'));
     }
 
     public function store(Request $request)
     {
         $messages = [
-            'name.required'    => 'الرجاء ادخل الاسم',
-            'name.unique'      => 'الاسم مستخدم مسبقاً',
+            'name.required' => 'الرجاء ادخل الاسم',
+            'name.unique' => 'الاسم مستخدم مسبقاً',
             'permission.required' => 'الرجاء تحديد الأذونات',
         ];
 
@@ -49,15 +49,29 @@ class RoleController extends Controller
 
         try {
             DB::transaction(function () use ($request) {
-                $role = Role::create(['name' => $request->input('name')]);
-                $role->syncPermissions($request->input('permission'));
+
+                // ✅ مهم: خلي guard_name web
+                $role = Role::create([
+                    'name' => $request->input('name'),
+                    'guard_name' => 'web',
+                ]);
+
+                // ✅ الفورم يرسل IDs → نجيب Models
+                $permIds = $request->input('permission', []);
+                $perms = Permission::whereIn('id', $permIds)
+                    ->where('guard_name', 'web')
+                    ->get();
+
+                $role->syncPermissions($perms);
             });
 
             Alert::success('تمت إضافة الصلاحية بنجاح');
             ActivityLogger::activity($request->name . ': إضافة صلاحية جديدة');
             return redirect()->route('roles.index');
-        } catch (\Exception $e) {
-            Alert::warning($e->getMessage());
+
+        } catch (\Throwable $e) {
+            report($e);
+            Alert::warning('خطأ: '.$e->getMessage());
             ActivityLogger::activity($request->name . ': فشل إضافة صلاحية');
             return back()->withInput();
         }
@@ -79,7 +93,9 @@ class RoleController extends Controller
     {
         $role_id = decrypt($id);
         $role = Role::findOrFail($role_id);
-        $permission = Permission::get();
+
+        $permission = Permission::orderBy('name')->get();
+
         $rolePermissions = DB::table('role_has_permissions')
             ->where('role_id', $role_id)
             ->pluck('permission_id','permission_id')
@@ -93,8 +109,8 @@ class RoleController extends Controller
         $role_id = decrypt($id);
 
         $messages = [
-            'name.required'    => 'الرجاء ادخل الاسم',
-            'name.unique'      => 'الاسم مستخدم مسبقاً',
+            'name.required' => 'الرجاء ادخل الاسم',
+            'name.unique' => 'الاسم مستخدم مسبقاً',
             'permission.required' => 'الرجاء تحديد الأذونات',
         ];
 
@@ -105,17 +121,33 @@ class RoleController extends Controller
 
         try {
             DB::transaction(function () use ($request, $role_id) {
+
                 $role = Role::findOrFail($role_id);
+
+                // ✅ لو كان role قديم guard_name فاضي
+                if (!$role->guard_name) {
+                    $role->guard_name = 'web';
+                }
+
                 $role->name = $request->input('name');
                 $role->save();
-                $role->syncPermissions($request->input('permission'));
+
+                // ✅ IDs → Models
+                $permIds = $request->input('permission', []);
+                $perms = Permission::whereIn('id', $permIds)
+                    ->where('guard_name', 'web')
+                    ->get();
+
+                $role->syncPermissions($perms);
             });
 
             Alert::success('تم تعديل الصلاحية بنجاح');
             ActivityLogger::activity($role_id . ': تعديل صلاحية');
             return redirect()->route('roles.index');
-        } catch (\Exception $e) {
-            Alert::warning($e->getMessage());
+
+        } catch (\Throwable $e) {
+            report($e);
+            Alert::warning('خطأ: '.$e->getMessage());
             ActivityLogger::activity($role_id . ': فشل تعديل صلاحية');
             return back()->withInput();
         }
@@ -145,8 +177,10 @@ class RoleController extends Controller
             Alert::success('تم الغاء الصلاحية بنجاح');
             ActivityLogger::activity($role_id . ': الغاء صلاحية');
             return redirect()->route('roles.index');
-        } catch (\Exception $e) {
-            Alert::warning($e->getMessage());
+
+        } catch (\Throwable $e) {
+            report($e);
+            Alert::warning('خطأ: '.$e->getMessage());
             ActivityLogger::activity($role_id . ': فشل الغاء صلاحية');
             return back();
         }
