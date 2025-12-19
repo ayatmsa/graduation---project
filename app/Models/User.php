@@ -27,10 +27,14 @@ class User extends Authenticatable
         'password' => 'hashed',
     ];
 
-    public function getImageUrlAttribute(): ?string
-    {
-        return $this->image ? \Storage::disk('public')->url($this->image) : null;
-    }
+public function getImageUrlAttribute(): ?string
+{
+    return $this->image
+        ? asset('storage/'.$this->image)
+        : null;
+}
+
+
     public function doctor()
 {
     return $this->hasOne(\App\Models\Doctor::class, 'user_id');

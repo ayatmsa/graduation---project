@@ -51,7 +51,7 @@
 
                 @can('user-changestatus')
                   @if($user->id !== auth()->id())
-                    <form action="{{ route('users.toggleStatus', encrypt($user->id)) }}" method="POST" class="toggle-status-form" style="display:inline-block">
+                    <form action="{{ route('users.toggle', encrypt($user->id)) }}" method="POST" class="toggle-status-form" style="display:inline-block">
                       @csrf
                       <button
                         type="submit"

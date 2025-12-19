@@ -41,22 +41,26 @@ Route::middleware('auth')->group(callback: function () {
 Route::get('/analytics', [DashboradController::class, 'analytics'])
     ->name('analytics');
     // Users
-    Route::get('/users',                 [UserController::class, 'index'])->name('users.index');
-    Route::get('/users/create',          [UserController::class, 'create'])->name('users.create');
-    Route::post('/users',                [UserController::class, 'store'])->name('users.store');
-    Route::get('/users/{id}',            [UserController::class, 'show'])->name('users.show');
-    Route::get('/users/{id}/edit',       [UserController::class, 'edit'])->name('users.edit');
-    Route::put('/users/{id}',            [UserController::class, 'update'])->name('users.update');
-    Route::delete('/users/{id}',         [UserController::class, 'destroy'])->name('users.destroy');
 
-    Route::get('/users/{id}/profile',    [UserController::class, 'profile'])->name('users.profile');
-    Route::post('/users/upload-person-image', [UserController::class, 'ImageUploadStore'])->name('users.uploadPersonImage');
+Route::prefix('users')->name('users.')->group(function () {
 
-    Route::get('/change-password',       [UserController::class, 'changePassword'])->name('password.change');
-    Route::post('/change-password',      [UserController::class, 'updatePassword'])->name('password.update');
+    Route::get('/',              [UserController::class,'index'])->name('index');
+    Route::get('/create',        [UserController::class,'create'])->name('create');
+    Route::post('/',             [UserController::class,'store'])->name('store');
+    Route::get('/{id}',          [UserController::class,'show'])->name('show');
+    Route::get('/{id}/edit',     [UserController::class,'edit'])->name('edit');
+    Route::put('/{id}',          [UserController::class,'update'])->name('update');
+    Route::delete('/{id}',       [UserController::class,'destroy'])->name('destroy');
 
-    // Toggle User Active (POST for safety)
-    Route::post('/users/{id}/toggle-status', [UserController::class, 'changeStatus'])->name('users.toggleStatus');
+    Route::get('/profile/{id}',  [UserController::class,'profile'])->name('profile');
+
+    Route::post('/upload-image', [UserController::class,'ImageUploadStore'])->name('uploadPersonImage');
+
+    Route::get('/change-password',  [UserController::class,'changePassword'])->name('password.change');
+    Route::post('/change-password', [UserController::class,'updatePassword'])->name('password.update');
+
+    Route::post('/{id}/toggle',  [UserController::class,'changeStatus'])->name('toggle');
+});
 
     // Roles
     Route::get('/roles',                 [RoleController::class, 'index'])->name('roles.index');
