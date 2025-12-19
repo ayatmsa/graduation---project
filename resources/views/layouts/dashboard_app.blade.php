@@ -208,6 +208,13 @@
     </a>
 </li>
 @endcanany
+@can('audit-log-list')
+<li class="{{ Request::is('audit-logs*') ? 'current' : '' }}">
+  <a class="waves-effect" href="{{ route('audit_logs.index') }}">
+    <i class="menu-icon fa fa-shield"></i><span>سجل النشاط</span>
+  </a>
+</li>
+@endcan
 
             
             </ul>

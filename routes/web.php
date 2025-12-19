@@ -16,6 +16,7 @@ use App\Http\Controllers\Dashbored\ServiceController;
 use App\Http\Controllers\Dashbored\SpecialtyController;
 use App\Http\Controllers\Dashbored\VisitController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\Dashbored\AuditLogController;
 use App\Http\Controllers\Reports\AppointmentReportController;
 
 Auth::routes();
@@ -254,5 +255,6 @@ Route::delete('/contact-messages/{id}',         [ContactMessageController::class
 // (اختياري) زر تغيير الحالة السريع
 Route::post('/contact-messages/{id}/toggle',    [ContactMessageController::class, 'toggleStatus'])->name('contact_messages.toggle');
 
-
+Route::get('audit-logs', [AuditLogController::class, 'index'])
+    ->name('audit_logs.index');
 });

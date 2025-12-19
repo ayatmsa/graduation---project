@@ -56,6 +56,7 @@ class RoleSeeder extends Seeder
             'support-list',
             'support-edit', 
             'support-delete',
+            'audit-log-list',
             
         ];
 
