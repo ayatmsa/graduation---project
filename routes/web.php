@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashbored\AppointmentController;
+use App\Http\Controllers\Dashbored\ContactMessageController;
 use App\Http\Controllers\Dashbored\DashboradController;
 use App\Http\Controllers\Dashbored\DentalChartController;
 use App\Http\Controllers\Dashbored\DoctorController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Dashbored\RoleController;
 use App\Http\Controllers\Dashbored\ServiceController;
 use App\Http\Controllers\Dashbored\SpecialtyController;
 use App\Http\Controllers\Dashbored\VisitController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\Reports\AppointmentReportController;
 
 Auth::routes();
@@ -23,6 +25,15 @@ Route::get('/', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login'])->name('login.post');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 Route::get('/refreshcaptcha', [LoginController::class, 'refreshcaptcha'])->name('captcha.refresh');
+Route::get('/contact', [ContactController::class, 'index'])->name(name: 'public.contact');
+Route::post('/contact', [ContactController::class, 'store'])->name('public.contact.store');
+
+
+
+
+
+
+
 
 Route::middleware('auth')->group(function () {
     Route::get('/home', [DashboradController::class, 'index'])->name('home');
@@ -217,6 +228,17 @@ Route::prefix('visits')->name('visits.')->group(function () {
     Route::post('/{id}/restore',    [VisitController::class,'restore'])->name('restore');         // restore
     Route::delete('/{id}/force',    [VisitController::class,'forceDelete'])->name('force');       // hard delete
 });
+
+
+
+// Contact Messages (Support / Contact Us)
+Route::get('/contact-messages',                 [ContactMessageController::class, 'index'])->name('contact_messages.index');
+Route::get('/contact-messages/{id}',            [ContactMessageController::class, 'show'])->name('contact_messages.show');
+Route::put('/contact-messages/{id}',            [ContactMessageController::class, 'update'])->name('contact_messages.update');
+Route::delete('/contact-messages/{id}',         [ContactMessageController::class, 'destroy'])->name('contact_messages.destroy');
+
+// (اختياري) زر تغيير الحالة السريع
+Route::post('/contact-messages/{id}/toggle',    [ContactMessageController::class, 'toggleStatus'])->name('contact_messages.toggle');
 
 
 });

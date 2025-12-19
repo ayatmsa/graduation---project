@@ -195,11 +195,21 @@
                 @endcanany
 
                 @canany(['visit-list','visit-create','visit-close'])
-                <li class="{{ Request::is('visitws*') ? 'current' : '' }}">
+                <li class="{{ Request::is('visits*') ? 'current' : '' }}">
                     <a class="waves-effect" href="{{ route('visits.index') }}">
                         <i class="menu-icon fa fa-notes-medical"></i><span>إدارة الزيارات</span>
                     </a>
                 @endcanany
+                @canany(['support-list','support-edit','support-delete'])
+<li class="{{ Request::is('contact-messages*') ? 'current' : '' }}">
+    <a class="waves-effect" href="{{ route('contact_messages.index') }}">
+        <i class="menu-icon fa fa-envelope"></i>
+        <span>رسائل اتصل بنا</span>
+    </a>
+</li>
+@endcanany
+
+            
             </ul>
         </div>
     </div>

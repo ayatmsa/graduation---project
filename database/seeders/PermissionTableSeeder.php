@@ -80,6 +80,10 @@ class PermissionTableSeeder extends Seeder
             'visit-archive',
             'visit-restore',
             
+            'support-list',
+            'support-edit',
+            'support-delete',
+            
             // ===== Dental Chart (مخطط الأسنان) =====
             'dental-chart-view',
             'dental-chart-update',
@@ -91,6 +95,7 @@ class PermissionTableSeeder extends Seeder
             // ===== Contact & Notifications =====
             'contact-message-list',   // عرض رسائل "اتصل بنا"
             'notification-send',      // إرسال SMS / Email
+
         ];
 
         foreach ($permissions as $permission) {

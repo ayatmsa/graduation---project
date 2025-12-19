@@ -30,16 +30,16 @@
             align-items:stretch;
         }
         .auth-image{
-    flex:1.1;
-    background: url('{{ asset("assets/images/logo.jpg") }}') center/contain no-repeat #f6f7fb;
-    position:relative;
-}
-.auth-image::after{
-    content:"";
-    position:absolute;
-    inset:0;
-    background:rgba(255,255,255,0.25); /* شفافية خفيفة */
-}
+            flex:1.1;
+            background: url('{{ asset("assets/images/logo.jpg") }}') center/contain no-repeat #f6f7fb;
+            position:relative;
+        }
+        .auth-image::after{
+            content:"";
+            position:absolute;
+            inset:0;
+            background:rgba(255,255,255,0.25);
+        }
 
         .auth-form{
             flex:1;
@@ -55,8 +55,33 @@
             background:var(--card-bg);
             border-radius:20px;
             box-shadow:0 10px 30px rgba(0,0,0,0.06);
-            padding:28px 26px;
+            padding:22px 22px 26px;
+            position:relative;
         }
+
+        /* ✅ زر اتصل بنا (أيقونة) */
+        .card-actions{
+            position:absolute;
+            top:14px;
+            left:14px; /* في RTL نخليها يسار */
+            display:flex;
+            gap:8px;
+        }
+        .card-actions a{
+            width:38px;height:38px;
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            border-radius:10px;
+            background:#eef6fd;
+            color:#0b5db3;
+            border:1px solid #e5e7eb;
+            text-decoration:none;
+        }
+        .card-actions a:hover{
+            background:#e3f2ff;
+        }
+
         .brand{
             display:flex; align-items:center; gap:12px; margin-bottom:8px;
         }
@@ -78,9 +103,7 @@
         }
         .captcha-box{display:flex; align-items:center; gap:12px; margin:10px 0;}
         .captcha-box .captcha{flex:1; display:flex; justify-content:center; border-radius:12px; overflow:hidden; background:#fff; border:1px solid #e5e7eb;}
-        .captcha-refresh{
-            white-space:nowrap;
-        }
+        .captcha-refresh{white-space:nowrap;}
         .btn-primary{
             background:var(--brand); border:none; padding:10px 14px; border-radius:10px;
         }
@@ -115,6 +138,14 @@
     <!-- جهة الفورم -->
     <div class="auth-form">
         <div class="auth-card">
+
+            {{-- ✅ أيقونة اتصل بنا --}}
+            <div class="card-actions">
+                <a href="{{ route('public.contact') }}" title="اتصل بنا">
+                    <i class="fa fa-envelope"></i>
+                </a>
+            </div>
+
             <div class="brand">
                 <img src="{{ asset('assets/images/logo.jpg') }}" alt="Logo">
                 <h1>{{ config('app.name','عيادة اليقين لطب وجراحة الاسنان') }}</h1>
@@ -188,18 +219,19 @@
                                {{ old('remember') ? 'checked' : '' }}>
                         <span>{{ __('login.Remember Me') }}</span>
                     </label>
-
-                    {{-- لو عندك نسيت كلمة المرور فعّلي التالي --}}
-                    {{-- <a href="{{ route('password.request') }}" class="a-link">
-                        <i class="fa fa-unlock-alt"></i> {{ __('login.Forgot Your Password?') }}
-                    </a> --}}
                 </div>
 
                 <button type="submit" class="frm-submit">
                     <span>تسجيل دخول</span> <i class="fa fa-arrow-circle-right"></i>
                 </button>
 
-                <div class="frm-footer">اليقين لطب وجراحة الاسنان© {{ now()->year }}.</div>
+                {{-- ✅ لينك واضح (زيادة على الأيقونة) --}}
+                <div class="frm-footer">
+                    <a href="{{ route('public.contact') }}" style="color:#0b5db3; font-weight:600;">
+                        <i class="fa fa-envelope"></i> اتصل بنا
+                    </a>
+                    <div style="margin-top:8px;">اليقين لطب وجراحة الاسنان© {{ now()->year }}.</div>
+                </div>
             </form>
         </div>
     </div>

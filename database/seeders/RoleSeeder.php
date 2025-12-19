@@ -52,6 +52,11 @@ class RoleSeeder extends Seeder
             'visit-archive',       // destroy (soft delete)
             'visit-restore',       // restore
             'visit-force-delete',  // forceDelete
+
+            'support-list',
+            'support-edit', 
+            'support-delete',
+            
         ];
 
         foreach ($allPermissions as $p) {
@@ -85,6 +90,7 @@ class RoleSeeder extends Seeder
             // Visits - كامل
             'visit-list','visit-create','visit-close','visit-cancel','visit-reopen',
             'visit-archive','visit-restore','visit-force-delete',
+            'support-list','support-edit','support-delete',
         ]);
 
         // 5) doctor: من غير أرشفة/استرجاع/حذف نهائي
