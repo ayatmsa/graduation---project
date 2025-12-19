@@ -213,6 +213,9 @@ Route::get('/reports/appointments.xlsx', [AppointmentReportController::class,'ex
 
 
 
+
+
+
 Route::prefix('visits')->name('visits.')->group(function () {
     Route::get('/',                 [VisitController::class,'index'])->name('index');
     Route::get('/{id}',             [VisitController::class,'show'])->name('show');
@@ -225,10 +228,20 @@ Route::prefix('visits')->name('visits.')->group(function () {
     Route::post('/{id}/reopen',     [VisitController::class,'reopen'])->name('reopen');
 
     // Soft-delete
-    Route::delete('/{id}',          [VisitController::class,'destroy'])->name('destroy');         // archive
-    Route::post('/{id}/restore',    [VisitController::class,'restore'])->name('restore');         // restore
-    Route::delete('/{id}/force',    [VisitController::class,'forceDelete'])->name('force');       // hard delete
+    Route::delete('/{id}',          [VisitController::class,'destroy'])->name('destroy');
+    Route::post('/{id}/restore',    [VisitController::class,'restore'])->name('restore');
+    Route::delete('/{id}/force',    [VisitController::class,'forceDelete'])->name('force');
+
+    // Print => Browser Print (Save as PDF)
+    Route::get('/{id}/print',       [VisitController::class,'print'])->name('print');
+
+    // ✅ Before/After Photos
+    Route::post('/{id}/photos',     [VisitController::class,'uploadPhoto'])->name('photos.upload');
+    Route::delete('/photos/{photoId}', [VisitController::class,'deletePhoto'])->name('photos.delete');
 });
+
+
+
 
 
 

@@ -1,4 +1,3 @@
-{{-- resources/views/dashboard/visits/index.blade.php --}}
 @extends('layouts.dashboard_app')
 @section('title','الزيارات')
 
@@ -17,7 +16,6 @@
 <div class="box-content">
   <h3><i class="fa fa-notes-medical"></i> @yield('title')</h3>
 
-  {{-- الإحصائيات --}}
   <div class="stat-wrap">
     <div class="stat"><div class="k">مفتوحة اليوم</div><div>{{ $stats['open_today'] ?? 0 }}</div></div>
     <div class="stat"><div class="k">مقفلة اليوم</div><div>{{ $stats['closed_today'] ?? 0 }}</div></div>
@@ -55,7 +53,6 @@
     <canvas id="visitsTrend7" height="120"></canvas>
   </div>
 
-  {{-- شريط علوي: إنشاء Walk-in + فلاتر --}}
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
     @can('visit-create')
     <form method="POST" action="{{ route('visits.walkin') }}" class="form-inline" style="display:flex;gap:6px;flex-wrap:wrap">
@@ -99,7 +96,6 @@
     </form>
     @endcan
 
-    {{-- فلاتر --}}
     <form method="GET" class="form-inline" style="margin-inline-start:auto;display:flex;gap:6px;">
       <select name="status" class="form-control input-sm" onchange="this.form.submit()">
         <option value="">كل الحالات</option>
@@ -124,7 +120,6 @@
     </form>
   </div>
 
-  {{-- الجدول --}}
   <div class="table-responsive">
     <table class="table table-bordered table-striped">
       <thead class="bg-primary text-white">
@@ -156,7 +151,6 @@
               <a href="{{ route('visits.show',$v->id) }}" class="btn btn-info btn-sm action-btn">عرض</a>
 
               @if(! (method_exists($v,'trashed') && $v->trashed()))
-                {{-- إقفال --}}
                 @can('visit-close')
                   @if($v->status==='open')
                     <form action="{{ route('visits.close',$v->id) }}" method="POST" class="d-inline js__close_form">
@@ -166,21 +160,18 @@
                   @endif
                 @endcan
 
-                {{-- إلغاء --}}
                 @can('visit-cancel')
                   @if($v->status==='open')
                     <button type="button" class="btn btn-danger btn-sm action-btn js__cancel" data-id="{{ $v->id }}">إلغاء</button>
                   @endif
                 @endcan
 
-                {{-- إعادة فتح --}}
                 @can('visit-reopen')
                   @if(in_array($v->status,['closed','cancelled']))
                     <button type="button" class="btn btn-success btn-sm action-btn js__reopen" data-id="{{ $v->id }}">إعادة فتح</button>
                   @endif
                 @endcan
 
-                {{-- أرشفة --}}
                 @can('visit-archive')
                 <form action="{{ route('visits.destroy',$v->id) }}" method="POST" class="d-inline js__archive">
                   @csrf @method('DELETE')
@@ -188,13 +179,12 @@
                 </form>
                 @endcan
               @else
-                {{-- استرجاع --}}
                 @can('visit-restore')
                 <form action="{{ route('visits.restore',$v->id) }}" method="POST" class="d-inline js__restore">@csrf
                   <button class="btn btn-success btn-sm action-btn">استرجاع</button>
                 </form>
                 @endcan
-                {{-- حذف نهائي --}}
+
                 @can('visit-force-delete')
                 <form action="{{ route('visits.force',$v->id) }}" method="POST" class="d-inline js__force">
                   @csrf @method('DELETE')
@@ -219,7 +209,6 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 (function(){
-  // ترند 7 أيام
   var el = document.getElementById('visitsTrend7');
   if (el){
     var labels = @json($trendLabels ?? []);
@@ -231,8 +220,6 @@
     });
   }
 
-  // SweetAlert تأكيدات
-  // إقفال
   document.querySelectorAll('.js__close_btn').forEach(function(btn){
     btn.addEventListener('click', function(){
       var form = btn.closest('form');
@@ -241,7 +228,6 @@
     });
   });
 
-  // إلغاء
   document.querySelectorAll('.js__cancel').forEach(function(btn){
     btn.addEventListener('click', function(){
       Swal.fire({
@@ -261,7 +247,6 @@
     });
   });
 
-  // إعادة فتح
   document.querySelectorAll('.js__reopen').forEach(function(btn){
     btn.addEventListener('click', function(){
       Swal.fire({
@@ -281,7 +266,6 @@
     });
   });
 
-  // أرشفة
   document.querySelectorAll('.js__archive').forEach(function(f){
     f.addEventListener('submit', function(e){
       e.preventDefault(); var self=this;
@@ -290,7 +274,6 @@
     });
   });
 
-  // استرجاع
   document.querySelectorAll('.js__restore').forEach(function(f){
     f.addEventListener('submit', function(e){
       e.preventDefault(); var self=this;
@@ -299,7 +282,6 @@
     });
   });
 
-  // حذف نهائي
   document.querySelectorAll('.js__force').forEach(function(f){
     f.addEventListener('submit', function(e){
       e.preventDefault(); var self=this;

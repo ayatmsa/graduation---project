@@ -38,6 +38,10 @@ class Visit extends Model
     public function appointment(): BelongsTo { return $this->belongsTo(Appointment::class); }
     public function service(): BelongsTo { return $this->belongsTo(Service::class); }
     public function medicalRecords(): HasMany { return $this->hasMany(MedicalRecord::class,'visit_id'); }
+public function procedurePhotos()
+{
+    return $this->hasMany(ProcedurePhoto::class, 'visit_id');
+}
 
     // Labels (عربي)
     public function getVisitTypeLabelAttribute(): string

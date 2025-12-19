@@ -1,12 +1,11 @@
 <?php
-// app/Http/Controllers/Dashbored/VisitController.php
 
 namespace App\Http\Controllers\Dashbored;
 
 use App\Http\Controllers\Controller;
-use App\Models\{Visit, Patient, Doctor, Appointment, MedicalRecord};
+use App\Models\{Visit, Patient, Doctor, Appointment, MedicalRecord, ProcedurePhoto};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{DB, Auth};
+use Illuminate\Support\Facades\{DB, Auth, Storage};
 use RealRashid\SweetAlert\Facades\Alert;
 use jeremykenedy\LaravelLogger\App\Http\Traits\ActivityLogger;
 use Throwable;
@@ -19,42 +18,31 @@ class VisitController extends Controller
     {
         // عرض
         $this->middleware('permission:visit-list', [
-            'only' => ['index','show']
+            'only' => ['index','show','print']
         ]);
 
         // إنشاء
         $this->middleware('permission:visit-create', [
-            'only' => ['startFromAppointment','storeWalkIn']
+            'only' => ['startFromAppointment','storeWalkIn','uploadPhoto','deletePhoto']
         ]);
 
         // إجراءات الحالة
-        $this->middleware('permission:visit-close', [
-            'only' => ['close']
-        ]);
-        $this->middleware('permission:visit-cancel', [
-            'only' => ['cancel']
-        ]);
-        $this->middleware('permission:visit-reopen', [
-            'only' => ['reopen']
-        ]);
+        $this->middleware('permission:visit-close', ['only' => ['close']]);
+        $this->middleware('permission:visit-cancel', ['only' => ['cancel']]);
+        $this->middleware('permission:visit-reopen', ['only' => ['reopen']]);
 
         // الأرشفة/الاسترجاع/الحذف النهائي
-        $this->middleware('permission:visit-archive', [
-            'only' => ['destroy']
-        ]);
-        $this->middleware('permission:visit-restore', [
-            'only' => ['restore']
-        ]);
-        $this->middleware('permission:visit-force-delete', [
-            'only' => ['forceDelete']
-        ]);
+        $this->middleware('permission:visit-archive', ['only' => ['destroy']]);
+        $this->middleware('permission:visit-restore', ['only' => ['restore']]);
+        $this->middleware('permission:visit-force-delete', ['only' => ['forceDelete']]);
     }
 
     /* ================= Helpers ================= */
 
     private function decryptId(string $enc): int
     {
-        try { return (int) decrypt($enc);
+        try {
+            return (int) decrypt($enc);
         } catch (\Throwable $e) {
             if (ctype_digit($enc)) return (int) $enc;
             abort(404, 'معرّف غير صالح.');
@@ -65,7 +53,7 @@ class VisitController extends Controller
     {
         $user = Auth::user();
         if (!$user || !$user->hasRole('doctor')) return null;
-        return $user->doctor?->id ?? Doctor::where('user_id',$user->id)->value('id');
+        return $user->doctor?->id ?? Doctor::where('user_id', $user->id)->value('id');
     }
 
     private function ensureDoctorOwnsVisit(Visit $visit): void
@@ -80,6 +68,31 @@ class VisitController extends Controller
         if ($did && $a->doctor_id != $did) abort(403, 'غير مسموح.');
     }
 
+    /* ================= Print ================= */
+
+    public function print($id)
+    {
+        try {
+            $id = $this->decryptId((string)$id);
+
+            $visit = Visit::with([
+                'patient','doctor','appointment',
+                'medicalRecords'   => fn($q)=>$q->latest(),
+                'procedurePhotos'  => fn($q)=>$q->latest(),
+            ])->withTrashed()->findOrFail($id);
+
+            $this->ensureDoctorOwnsVisit($visit);
+
+            ActivityLogger::activity($visit->id . ': طباعة زيارة (Print/PDF)');
+            return view('dashboard.visits.print', compact('visit'));
+
+        } catch (Throwable $e) {
+            report($e);
+            Alert::warning('تعذّر الطباعة: '.$e->getMessage());
+            return redirect()->route('visits.index');
+        }
+    }
+
     /* ================= Index ================= */
 
     public function index(Request $r)
@@ -90,29 +103,24 @@ class VisitController extends Controller
             $startWeek  = now()->startOfWeek();
             $startMonth = now()->startOfMonth();
 
-            // إحصائيات عامة
             $stats = [
                 'open_today'      => Visit::whereDate('started_at',$today)->where('status','open')->count(),
                 'closed_today'    => Visit::whereDate('ended_at',$today)->where('status','closed')->count(),
                 'cancelled_today' => Visit::whereDate('updated_at',$today)->where('status','cancelled')->count(),
-
                 'total_today'     => Visit::whereDate('started_at',$today)->count(),
                 'total_week'      => Visit::where('started_at','>=',$startWeek)->count(),
                 'total_month'     => Visit::where('started_at','>=',$startMonth)->count(),
             ];
 
-            // توزيع الحالات
             $statusDistribution = Visit::select('status', DB::raw('COUNT(*) c'))
                 ->groupBy('status')->pluck('c','status')->toArray();
 
             $statusDistributionToday = Visit::select('status', DB::raw('COUNT(*) c'))
                 ->whereDate('started_at',$today)->groupBy('status')->pluck('c','status')->toArray();
 
-            // مفتوحة حسب الأولوية
             $openByPriority = Visit::select('priority', DB::raw('COUNT(*) c'))
                 ->where('status','open')->groupBy('priority')->pluck('c','priority')->toArray();
 
-            // متوسط/وسيط مدة الزيارات المقفلة اليوم (بالدقائق)
             $closedTodayDurations = Visit::where('status','closed')
                 ->whereDate('ended_at',$today)
                 ->whereNotNull('started_at')->whereNotNull('ended_at')
@@ -122,7 +130,6 @@ class VisitController extends Controller
             $avgDurationToday    = $closedTodayDurations->avg() ? round($closedTodayDurations->avg(),1) : 0;
             $medianDurationToday = $closedTodayDurations->median() ?? 0;
 
-            // حسب الطبيب/الخدمة اليوم
             $perDoctorToday = Visit::with('doctor:id,full_name')
                 ->whereDate('started_at',$today)
                 ->select('doctor_id', DB::raw('COUNT(*) visits'))
@@ -141,7 +148,6 @@ class VisitController extends Controller
                     'count'=>(int)$r->visits,
                 ])->values();
 
-            // ترند 7 أيام
             $last7 = Visit::select(DB::raw('DATE(started_at) d'), DB::raw('COUNT(*) c'))
                 ->where('started_at','>=', now()->subDays(6)->startOfDay())
                 ->groupBy(DB::raw('DATE(started_at)'))->orderBy('d')->get()
@@ -155,7 +161,6 @@ class VisitController extends Controller
                 $trendCounts[] = (int)($last7[$day] ?? 0);
             }
 
-            // القائمة + فلاتر + فلترة طبيب (لو دكتور)
             $base = Visit::with(['patient','doctor','appointment'])
                 ->when($doctorId, fn($q)=>$q->where('doctor_id',$doctorId));
 
@@ -197,7 +202,8 @@ class VisitController extends Controller
 
             $visit = Visit::with([
                 'patient','doctor','appointment',
-                'medicalRecords'=>fn($q)=>$q->latest()
+                'medicalRecords'  => fn($q)=>$q->latest(),
+                'procedurePhotos' => fn($q)=>$q->latest(),
             ])->withTrashed()->findOrFail($id);
 
             $this->ensureDoctorOwnsVisit($visit);
@@ -301,6 +307,73 @@ class VisitController extends Controller
         }
     }
 
+    /* ================= Photos ================= */
+
+    public function uploadPhoto(Request $request, $id)
+    {
+        $visit_id = $this->decryptId((string)$id);
+
+        $data = $request->validate([
+            'type'    => ['required','in:before,after,xray,report,other'],
+            'photo'   => ['required','image','max:5120'],
+            'caption' => ['nullable','string','max:190'],
+        ]);
+
+        try {
+            $visit = Visit::findOrFail($visit_id);
+            $this->ensureDoctorOwnsVisit($visit);
+
+            $path = $request->file('photo')->store("procedures/visit_{$visit->id}", 'public');
+
+            ProcedurePhoto::create([
+                'visit_id'     => $visit->id,
+                'type'         => $data['type'],
+                'file_path'    => $path,
+                'caption'      => $data['caption'] ?? null,
+                'uploaded_by'  => Auth::id(),
+            ]);
+
+            Alert::success('تم رفع الصورة بنجاح ✅');
+            ActivityLogger::activity($visit->id . ': رفع صورة (' . $data['type'] . ')');
+            return back();
+
+        } catch (Throwable $e) {
+            report($e);
+            Alert::warning('فشل رفع الصورة: '.$e->getMessage());
+            ActivityLogger::activity($visit_id . ': فشل رفع صورة - '.$e->getMessage());
+            return back()->withInput();
+        }
+    }
+
+    public function deletePhoto($photoId)
+    {
+        $photoId = $this->decryptId((string)$photoId);
+
+        try {
+            $photo = ProcedurePhoto::with('visit')->findOrFail($photoId);
+            $visit = $photo->visit;
+
+            if (!$visit) abort(404);
+            $this->ensureDoctorOwnsVisit($visit);
+
+            if ($photo->file_path && Storage::disk('public')->exists($photo->file_path)) {
+                Storage::disk('public')->delete($photo->file_path);
+            }
+
+            $photo->delete();
+
+            Alert::success('تم حذف الصورة ✅');
+            ActivityLogger::activity($visit->id . ': حذف صورة - #' . $photoId);
+            return back();
+
+        } catch (Throwable $e) {
+            report($e);
+            Alert::warning('فشل حذف الصورة: '.$e->getMessage());
+            ActivityLogger::activity($photoId . ': فشل حذف صورة - '.$e->getMessage());
+            return back();
+        }
+    }
+
     /* =========== Close / Cancel / Reopen =========== */
 
     public function close(Request $r, $id)
@@ -383,7 +456,6 @@ class VisitController extends Controller
 
                 $this->ensureDoctorOwnsVisit($visit);
 
-                // مثال سياسة: إعادة الفتح في نفس اليوم فقط
                 if (optional($visit->ended_at)->isBefore(now()->startOfDay())) {
                     abort(422,'لا يمكن إعادة الفتح بعد يوم الإقفال/الإلغاء.');
                 }
