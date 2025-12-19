@@ -31,6 +31,7 @@ class EventServiceProvider extends ServiceProvider
             SendImmediateAppointmentNotification::class,
             // ملغى ⇒ لا تذكير
         ],
+        
     ];
 
     public function shouldDiscoverEvents(): bool

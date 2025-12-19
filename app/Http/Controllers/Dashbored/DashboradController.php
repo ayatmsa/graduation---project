@@ -2,47 +2,171 @@
 
 namespace App\Http\Controllers\Dashbored;
 
-use App\BranchCard;
-use App\Classes\DaysInfo;
-use App\CompanyStock;
-use App\Enums\CustomerStatus;
 use App\Http\Controllers\Controller;
-use App\Models\AccountDetails;
-use App\Models\Branche;
-use App\Models\ReservationCountAday;
-use App\Models\ReservationCustomer;
-use App\Models\SMSLogger;
-use App\Services\SmsApiService;
-use App\TotalStock;
-use App\Models\Customer;
+use App\Models\Appointment;
+use App\Models\Patient;
+use App\Models\Doctor;
+use App\Models\Service;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Spatie\Permission\Models\Permission;
+use Illuminate\Support\Facades\DB;
+use RealRashid\SweetAlert\Facades\Alert;
+use jeremykenedy\LaravelLogger\App\Http\Traits\ActivityLogger;
 
 class DashboradController extends Controller
 {
-    /**
-     * Create a new controller instance.
-     *
-     * @return void
-     */
-    public function __construct()
+    public function index(Request $request)
     {
-        $this->middleware('auth');
+        try {
+            ActivityLogger::activity('عرض لوحة التحكم');
+
+            $from = $request->get('from') ?: now()->startOfMonth()->toDateString();
+            $to   = $request->get('to')   ?: now()->toDateString();
+            $doctorId  = $request->get('doctor_id');
+            $serviceId = $request->get('service_id');
+
+            $fromDT = Carbon::parse($from)->startOfDay();
+            $toDT   = Carbon::parse($to)->endOfDay();
+
+            $appointmentsQ = Appointment::query()
+                ->whereBetween('scheduled_at', [$fromDT, $toDT])
+                ->when($doctorId, fn($q) => $q->where('doctor_id', $doctorId))
+                ->when($serviceId, fn($q) => $q->where('service_id', $serviceId));
+
+            $totalAppointments = (clone $appointmentsQ)->count();
+
+            $completed = (clone $appointmentsQ)->where('status', 'completed')->count();
+            $cancelled = (clone $appointmentsQ)->where('status', 'cancelled')->count();
+            $noShow    = (clone $appointmentsQ)->where('status', 'no_show')->count();
+            $scheduled = (clone $appointmentsQ)->where('status', 'scheduled')->count();
+
+            $attendanceRate    = $totalAppointments > 0 ? round(($completed / $totalAppointments) * 100, 1) : 0;
+            $cancellationRate  = $totalAppointments > 0 ? round(($cancelled / $totalAppointments) * 100, 1) : 0;
+            $noShowRate        = $totalAppointments > 0 ? round(($noShow / $totalAppointments) * 100, 1) : 0;
+
+            $newPatients = Patient::query()
+                ->whereDate('created_at', '>=', $from)
+                ->whereDate('created_at', '<=', $to)
+                ->count();
+
+            $topService = (clone $appointmentsQ)
+                ->whereNotNull('service_id')
+                ->select('service_id', DB::raw('COUNT(*) as total'))
+                ->groupBy('service_id')
+                ->orderByDesc('total')
+                ->with('service')
+                ->first();
+
+            $topDoctor = (clone $appointmentsQ)
+                ->select('doctor_id', DB::raw('COUNT(*) as total'))
+                ->groupBy('doctor_id')
+                ->orderByDesc('total')
+                ->with('doctor')
+                ->first();
+
+            // قوائم الفلاتر
+            $doctors  = Doctor::where('active', 1)->orderBy('full_name')->get();
+            $services = Service::where('active', 1)->orderBy('name')->get();
+
+            // مواعيد اليوم (اختياري مفيد للداشبورد)
+            $todayAppointments = Appointment::with(['doctor','patient','service'])
+                ->whereBetween('scheduled_at', [now()->startOfDay(), now()->endOfDay()])
+                ->orderBy('scheduled_at')
+                ->limit(8)
+                ->get();
+
+            return view('dashboard.home', compact(
+                'from','to','doctorId','serviceId',
+                'totalAppointments','newPatients',
+                'scheduled','completed','cancelled','noShow',
+                'attendanceRate','cancellationRate','noShowRate',
+                'topService','topDoctor',
+                'doctors','services',
+                'todayAppointments'
+            ));
+
+        } catch (\Exception $e) {
+            Alert::warning($e->getMessage());
+            ActivityLogger::activity('فشل عرض لوحة التحكم');
+            return back();
+        }
     }
 
-    /**
-     * Show the application dashboard.
-     *
-     * @return \Illuminate\Contracts\Support\Renderable
-     */
-    public function index()
+    public function analytics(Request $request)
     {
+        $from = $request->get('from') ?: now()->startOfMonth()->toDateString();
+        $to   = $request->get('to')   ?: now()->toDateString();
+        $doctorId  = $request->get('doctor_id');
+        $serviceId = $request->get('service_id');
 
-      
-      
-        return view('dashboard.home');
-        
+        $fromDT = Carbon::parse($from)->startOfDay();
+        $toDT   = Carbon::parse($to)->endOfDay();
+
+        $base = Appointment::query()
+            ->whereBetween('scheduled_at', [$fromDT, $toDT])
+            ->when($doctorId, fn($q) => $q->where('doctor_id', $doctorId))
+            ->when($serviceId, fn($q) => $q->where('service_id', $serviceId));
+
+        // Daily
+        $daily = (clone $base)
+            ->select(DB::raw('DATE(scheduled_at) as d'), DB::raw('COUNT(*) as total'))
+            ->groupBy(DB::raw('DATE(scheduled_at)'))
+            ->orderBy('d')
+            ->get();
+
+        // Top services
+        $topServices = (clone $base)
+            ->whereNotNull('service_id')
+            ->join('services', 'appointments.service_id', '=', 'services.id')
+            ->select('services.name', DB::raw('COUNT(*) as total'))
+            ->groupBy('services.name')
+            ->orderByDesc('total')
+            ->limit(8)
+            ->get();
+
+        // Doctor activity
+        $doctorActivity = (clone $base)
+            ->join('doctors', 'appointments.doctor_id', '=', 'doctors.id')
+            ->select('doctors.full_name', DB::raw('COUNT(*) as total'))
+            ->groupBy('doctors.full_name')
+            ->orderByDesc('total')
+            ->limit(8)
+            ->get();
+
+        // Status donut
+        $statusCounts = (clone $base)
+            ->select('status', DB::raw('COUNT(*) as total'))
+            ->groupBy('status')
+            ->get();
+
+        // Labels Arabic (باش الدونات تكون مفهومة)
+        $statusMap = [
+            'scheduled'  => 'محجوز',
+            'cancelled'  => 'ملغى',
+            'completed'  => 'مكتمل',
+            'no_show'    => 'لم يحضر',
+        ];
+
+        $statusLabels = $statusCounts->pluck('status')->map(fn($s) => $statusMap[$s] ?? $s);
+        $statusData   = $statusCounts->pluck('total');
+
+        return response()->json([
+            'daily' => [
+                'labels' => $daily->pluck('d'),
+                'data'   => $daily->pluck('total'),
+            ],
+            'top_services' => [
+                'labels' => $topServices->pluck('name'),
+                'data'   => $topServices->pluck('total'),
+            ],
+            'doctor_activity' => [
+                'labels' => $doctorActivity->pluck('full_name'),
+                'data'   => $doctorActivity->pluck('total'),
+            ],
+            'status' => [
+                'labels' => $statusLabels,
+                'data'   => $statusData,
+            ],
+        ]);
     }
-
-   
 }
