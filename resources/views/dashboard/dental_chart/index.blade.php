@@ -8,8 +8,6 @@
   $canDelete = $user?->can('medical-record-delete');
   $visitId   = request()->integer('visit_id') ?: null;
 
-  // Helper: نوع السن حسب مكانه داخل الفك (1..16)
-  // 1-2 قواطع، 3 ناب، 4-5 ضواحك، 6-8 أضراس، 9-11 أضراس، 12-13 ضواحك، 14 ناب، 15-16 قواطع
   function toothTypeForPos($pos){
     if(in_array($pos,[1,2,15,16])) return 'incisor';
     if(in_array($pos,[3,14]))      return 'canine';
@@ -43,12 +41,14 @@
         }catch(e){ console.error(e); }
       },
 
+      // ✅ تلوين الأسنان (يشتغل مع <use>/<symbol>)
       paint(){
         for(let i=1;i<=32;i++){
-          const g = document.getElementById('tooth-'+i); if(!g) continue;
-          const fill = g.querySelector('.tooth-fill');
+          const g = document.getElementById('tooth-'+i);
+          if(!g) continue;
           const t = this.teeth[i] || {status:'clear', history:[]};
-          fill?.setAttribute('fill', this.colors[t.status] || this.colors.clear);
+          const c = this.colors[t.status] || this.colors.clear;
+          g.style.setProperty('--tooth-color', c);
         }
       },
 
@@ -81,7 +81,11 @@
         if(this.visitId)           fd.append('visit_id', this.visitId);
 
         try{
-          const res = await fetch(this.storeUrl, { method:'POST', headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}, body:fd });
+          const res = await fetch(this.storeUrl, {
+            method:'POST',
+            headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'},
+            body:fd
+          });
           const data = await res.json();
           if(data.success){ await this.load(); this.paint(); this.show=false; }
           else { alert(data.message || 'فشل الحفظ'); }
@@ -92,7 +96,10 @@
         if(!this.canDelete){ alert('لا تملك صلاحية حذف إجراء.'); return; }
         if(!confirm('متأكدة من حذف هذا الإجراء؟')) return;
         try{
-          const res = await fetch('{{ url('/api/dental-procedures') }}/'+id, { method:'DELETE', headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'} });
+          const res = await fetch('{{ url('/api/dental-procedures') }}/'+id, {
+            method:'DELETE',
+            headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}
+          });
           const data = await res.json();
           if(data.success){ await this.load(); this.paint(); }
           else { alert('فشل الحذف'); }
@@ -105,27 +112,65 @@
 
 @section('content')
 <style>
-  .svg-card{background:#fff;border:1px solid #eef2f7;border-radius:14px;padding:18px}
-  .svg-title{font-weight:700;margin-bottom:10px;color:#334155}
   .dental-legend{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
   .legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px}
   .legend-color{width:14px;height:14px;border-radius:4px;border:1px solid #e5e7eb}
 
-  /* Odontogram layout */
-  .odo-wrap{display:flex;flex-direction:column;gap:18px}
-  .odo-row{display:grid;grid-template-columns:repeat(8,1fr) 40px repeat(8,1fr);gap:10px;align-items:end}
-  .midline{height:90px;border-left:2px dashed #cbd5e1;justify-self:center}
+  .odo-panel{background:#fff;border:1px solid #eef2f7;border-radius:14px;padding:18px}
+  .odo-title{font-weight:700;color:#334155;margin-bottom:10px}
+  .odo-sub{margin:0 0 8px 0;font-size:13px;color:#475569;font-weight:700}
 
-  .tooth-cell{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .odo-section{position:relative;padding:14px 10px;border-radius:12px;overflow:hidden;background:#fff}
+  .odo-section + .odo-section{margin-top:14px}
+
+  /* ✅ Grid ثابت (مساوي) */
+  .odo-grid{
+    display:grid;
+    grid-template-columns: repeat(8, 70px) 40px repeat(8, 70px);
+    gap:10px;
+    justify-content:center;
+    align-items:end;
+    position:relative;
+    z-index:2; /* فوق الفك */
+  }
+  .odo-grid.lower{align-items:start}
+
+  .midline-col{
+    grid-column:9;
+    height:92px;
+    border-left:2px dashed #cbd5e1;
+    justify-self:center;
+    align-self:end;
+  }
+  .odo-grid.lower .midline-col{align-self:start}
+
+  .tooth-cell{
+    width:70px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+  }
+
   .tooth-num{font-size:12px;color:#64748b}
+  .tooth-svg{width:56px;height:92px;display:block}
 
-  .tooth-svg{width:56px;height:auto}
   .tooth{cursor:pointer}
   .tooth-outline{fill:#fff;stroke:#cbd5e1;stroke-width:1.8;vector-effect:non-scaling-stroke}
-  .tooth-fill{fill:#E5E7EB}
+  /* ✅ اللون */
+  .tooth-fill{fill:var(--tooth-color,#E5E7EB)}
   .tooth:hover .tooth-fill{filter:drop-shadow(0 3px 10px rgba(0,0,0,.12))}
+
   .surface{fill:transparent;cursor:pointer}
   .surface:hover{fill:rgba(2,6,23,.06)}
+
+  /* فك خلفيّة */
+  .jaw-abs{
+    position:absolute; inset:0;
+    z-index:1; pointer-events:none;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .jaw-abs svg{width:100%;max-width:1200px;height:160px;display:block}
 
   /* Tooltip */
   .tooth-tip{position:fixed;z-index:1000;pointer-events:none;background:#0f172a;color:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 12px 24px rgba(0,0,0,.25);max-width:300px;font-size:12px;line-height:1.35}
@@ -171,65 +216,71 @@
     <span class="legend-item"><span class="legend-color" style="background:#9CA3AF"></span> ملغي</span>
   </div>
 
-  <div class="svg-card">
-    <div class="svg-title">Odontogram (نظيف وقريب للي يخدموا به الدكاترة)</div>
+  <div class="odo-panel">
+    <div class="odo-title">Odontogram + فك (مساوي + تلوين صحيح)</div>
 
-    {{-- defs مرة واحدة (موجودة داخل أول SVG نستعمله كمرجع) --}}
+    {{-- SVG symbols --}}
     <svg width="0" height="0" style="position:absolute">
       <defs>
-        <!-- Incisor -->
         <symbol id="sym-incisor" viewBox="0 0 60 92">
           <path class="tooth-outline" d="M30 4 C20 4 14 10 14 20 C14 32 19 40 19 54 C19 70 23 88 28 88 C30 88 29 72 30 64 C31 72 30 88 32 88 C37 88 41 70 41 54 C41 40 46 32 46 20 C46 10 40 4 30 4 Z"/>
-          <path class="tooth-fill"   d="M30 7 C22 7 17 12 17 20 C17 31 21 39 21 53 C21 68 24 85 28 85 C29 85 29 72 30 63 C31 72 31 85 32 85 C36 85 39 68 39 53 C39 39 43 31 43 20 C43 12 38 7 30 7 Z"/>
+          <path class="tooth-fill" d="M30 7 C22 7 17 12 17 20 C17 31 21 39 21 53 C21 68 24 85 28 85 C29 85 29 72 30 63 C31 72 31 85 32 85 C36 85 39 68 39 53 C39 39 43 31 43 20 C43 12 38 7 30 7 Z"/>
         </symbol>
-        <!-- Canine -->
+
         <symbol id="sym-canine" viewBox="0 0 60 92">
           <path class="tooth-outline" d="M30 4 C21 4 14 10 14 21 C14 33 20 41 20 52 C20 70 24 88 30 88 C36 88 40 70 40 52 C40 41 46 33 46 21 C46 10 39 4 30 4 Z"/>
-          <path class="tooth-fill"   d="M30 7 C23 7 17 12 17 21 C17 32 22 40 22 51 C22 68 25 85 30 85 C35 85 38 68 38 51 C38 40 43 32 43 21 C43 12 37 7 30 7 Z"/>
+          <path class="tooth-fill" d="M30 7 C23 7 17 12 17 21 C17 32 22 40 22 51 C22 68 25 85 30 85 C35 85 38 68 38 51 C38 40 43 32 43 21 C43 12 37 7 30 7 Z"/>
         </symbol>
-        <!-- Premolar -->
+
         <symbol id="sym-premolar" viewBox="0 0 60 92">
           <path class="tooth-outline" d="M30 4 C19 4 12 11 12 22 C12 36 18 46 18 56 C18 74 22 88 28 88 C30 88 29 74 30 66 C31 74 30 88 32 88 C38 88 42 74 42 56 C42 46 48 36 48 22 C48 11 41 4 30 4 Z"/>
-          <path class="tooth-fill"   d="M30 7 C21 7 15 13 15 22 C15 35 20 44 20 55 C20 72 23 85 28 85 C29 85 29 74 30 65 C31 74 31 85 32 85 C37 85 40 72 40 55 C40 44 45 35 45 22 C45 13 39 7 30 7 Z"/>
+          <path class="tooth-fill" d="M30 7 C21 7 15 13 15 22 C15 35 20 44 20 55 C20 72 23 85 28 85 C29 85 29 74 30 65 C31 74 31 85 32 85 C37 85 40 72 40 55 C40 44 45 35 45 22 C45 13 39 7 30 7 Z"/>
         </symbol>
-        <!-- Molar -->
+
         <symbol id="sym-molar" viewBox="0 0 60 92">
           <path class="tooth-outline" d="M30 4 C17 4 9 12 9 24 C9 40 16 50 16 60 C16 76 20 88 26 88 C29 88 28 74 30 67 C32 74 31 88 34 88 C40 88 44 76 44 60 C44 50 51 40 51 24 C51 12 43 4 30 4 Z"/>
-          <path class="tooth-fill"   d="M30 7 C19 7 12 14 12 24 C12 39 18 49 18 59 C18 74 22 85 26 85 C28 85 28 73 30 66 C32 73 32 85 34 85 C38 85 42 74 42 59 C42 49 48 39 48 24 C48 14 41 7 30 7 Z"/>
+          <path class="tooth-fill" d="M30 7 C19 7 12 14 12 24 C12 39 18 49 18 59 C18 74 22 85 26 85 C28 85 28 73 30 66 C32 73 32 85 34 85 C38 85 42 74 42 59 C42 49 48 39 48 24 C48 14 41 7 30 7 Z"/>
         </symbol>
       </defs>
     </svg>
 
-    <div class="odo-wrap">
-      {{-- UPPER: 1..16 --}}
-      <div class="svg-title" style="margin:0 0 6px 0;font-size:13px;color:#475569">الفك العلوي</div>
-      <div class="odo-row">
+    {{-- UPPER --}}
+    <div class="odo-sub">الفك العلوي</div>
+    <div class="odo-section">
+      <div class="jaw-abs">
+        <svg viewBox="0 0 1200 180">
+          <path d="M70,120 C200,20 400,15 600,30 C800,15 1000,20 1130,120
+                   C1010,160 860,168 600,165 C340,168 190,160 70,120 Z"
+                fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+          <path d="M120,118 C240,40 420,35 600,48 C780,35 960,40 1080,118"
+                fill="none" stroke="#e2e8f0" stroke-width="3"/>
+          <path d="M140,112 C260,55 430,50 600,62 C770,50 940,55 1060,112"
+                fill="none" stroke="#fecdd3" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+        </svg>
+      </div>
+
+      <div class="odo-grid">
+        <div class="midline-col" aria-hidden="true"></div>
+
         @for($n=1; $n<=16; $n++)
           @php
-            $pos = $n;
-            $type = toothTypeForPos($pos);
+            $type = toothTypeForPos($n);
             $sym  = "#sym-$type";
+            $col  = ($n<=8) ? $n : ($n+1); // ✅ 1..8 ثم 10..17
           @endphp
 
-          {{-- نعمل فراغ للـ midline بعد 8 أسنان --}}
-          @if($n==9)
-            <div class="midline" aria-hidden="true"></div>
-          @endif
-
-          <div class="tooth-cell">
+          <div class="tooth-cell" style="grid-column: {{ $col }};">
             <svg class="tooth-svg" viewBox="0 0 60 92">
               <g id="tooth-{{ $n }}" class="tooth"
                  @mouseenter="showTipFor({{ $n }})" @mousemove="moveTip($event)" @mouseleave="hideTip()">
                 <use href="{{ $sym }}"></use>
 
-                {{-- Surfaces (تقسيم واضح) --}}
                 <path class="surface" @click.stop="openTooth({{ $n }}, 'O')" d="M22 26 L38 26 L36 42 L24 42 Z"/>
                 <path class="surface" @click.stop="openTooth({{ $n }}, 'M')" d="M14 22 L22 26 L24 42 L16 40 Z"/>
                 <path class="surface" @click.stop="openTooth({{ $n }}, 'D')" d="M38 26 L46 22 L44 40 L36 42 Z"/>
                 <path class="surface" @click.stop="openTooth({{ $n }}, 'B')" d="M16 40 L24 42 L23 62 L15 58 Z"/>
                 <path class="surface" @click.stop="openTooth({{ $n }}, 'L')" d="M36 42 L44 40 L45 58 L37 62 Z"/>
 
-                {{-- click on body --}}
                 <rect x="8" y="2" width="44" height="86" fill="transparent" @click="openTooth({{ $n }})"></rect>
               </g>
             </svg>
@@ -237,28 +288,40 @@
           </div>
         @endfor
       </div>
+    </div>
 
-      {{-- LOWER: 17..32 --}}
-      <div class="svg-title" style="margin:10px 0 6px 0;font-size:13px;color:#475569">الفك السفلي</div>
-      <div class="odo-row" style="align-items:start">
+    {{-- LOWER --}}
+    <div class="odo-sub" style="margin-top:10px;">الفك السفلي</div>
+    <div class="odo-section">
+      <div class="jaw-abs">
+        <svg viewBox="0 0 1200 180">
+          <path d="M70,60 C200,160 400,165 600,150 C800,165 1000,160 1130,60
+                   C1010,20 860,12 600,15 C340,12 190,20 70,60 Z"
+                fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+          <path d="M120,62 C240,140 420,145 600,132 C780,145 960,140 1080,62"
+                fill="none" stroke="#e2e8f0" stroke-width="3"/>
+          <path d="M140,68 C260,125 430,130 600,118 C770,130 940,125 1060,68"
+                fill="none" stroke="#fecdd3" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+        </svg>
+      </div>
+
+      <div class="odo-grid lower">
+        <div class="midline-col" aria-hidden="true"></div>
+
         @for($n=17; $n<=32; $n++)
           @php
-            $pos = $n-16;
-            $type = toothTypeForPos($pos);
+            $idx  = $n-16; // 1..16
+            $type = toothTypeForPos($idx);
             $sym  = "#sym-$type";
+            $col  = ($idx<=8) ? $idx : ($idx+1);
           @endphp
 
-          @if($n==25)
-            <div class="midline" aria-hidden="true"></div>
-          @endif
-
-          <div class="tooth-cell">
+          <div class="tooth-cell" style="grid-column: {{ $col }};">
             <div class="tooth-num">{{ $n }}</div>
             <svg class="tooth-svg" viewBox="0 0 60 92">
               <g id="tooth-{{ $n }}" class="tooth"
                  @mouseenter="showTipFor({{ $n }})" @mousemove="moveTip($event)" @mouseleave="hideTip()"
                  transform="translate(60,92) scale(-1,-1)">
-                {{-- نقلب السن بصرياً للفك السفلي (يطلع طبيعي) --}}
                 <use href="{{ $sym }}"></use>
 
                 <path class="surface" @click.stop="openTooth({{ $n }}, 'O')" d="M22 26 L38 26 L36 42 L24 42 Z"/>
