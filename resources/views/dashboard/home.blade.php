@@ -5,7 +5,7 @@
 <style>
     .kpi-grid{
         display:grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(9, minmax(0, 1fr)); /* ✅ was 6 */
         gap:12px;
         margin-bottom:14px;
     }
@@ -158,6 +158,38 @@
 
         {{-- KPI --}}
         <div class="kpi-grid">
+
+            {{-- ✅ NEW: Today Count --}}
+            <div class="kpi-card">
+                <div>
+                    <div class="kpi-title">مواعيد اليوم</div>
+                    <div class="kpi-val">{{ $todayCount ?? 0 }}</div>
+                    <div class="kpi-sub">Today</div>
+                </div>
+                <div class="kpi-ico"><i class="fa fa-calendar"></i></div>
+            </div>
+
+            {{-- ✅ NEW: No show today --}}
+            <div class="kpi-card">
+                <div>
+                    <div class="kpi-title">لم يحضر اليوم</div>
+                    <div class="kpi-val">{{ $noShowTodayCount ?? 0 }}</div>
+                    <div class="kpi-sub">No-show</div>
+                </div>
+                <div class="kpi-ico"><i class="fa fa-user-times"></i></div>
+            </div>
+
+            {{-- ✅ NEW: New messages --}}
+            <div class="kpi-card">
+                <div>
+                    <div class="kpi-title">رسائل جديدة</div>
+                    <div class="kpi-val">{{ $newMessagesCount ?? 0 }}</div>
+                    <div class="kpi-sub">Support</div>
+                </div>
+                <div class="kpi-ico"><i class="fa fa-envelope"></i></div>
+            </div>
+
+            {{-- existing cards --}}
             <div class="kpi-card">
                 <div>
                     <div class="kpi-title">مرضى جدد</div>

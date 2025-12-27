@@ -32,6 +32,11 @@ class Patient extends Model
         return $this->hasMany(Appointment::class);
     }
 
+     public function visits()
+    {
+        return $this->hasMany(Visit::class, 'patient_id');
+    }
+
 
 public function medicalRecords()
 {

@@ -96,6 +96,7 @@
         <ul class="nav nav-tabs" role="tablist">
           <li class="active"><a href="#tab-basic" role="tab" data-toggle="tab">البيانات الأساسية</a></li>
           <li><a href="#tab-appointments" role="tab" data-toggle="tab">المواعيد</a></li>
+          <li><a href="#tab-visits" role="tab" data-toggle="tab">الزيارات</a></li> {{-- ✅ NEW --}}
           <li><a href="#tab-medical-records" role="tab" data-toggle="tab">السجلات الطبية</a></li>
           <li><a href="#tab-attachments" role="tab" data-toggle="tab">المرفقات</a></li>
         </ul>
@@ -165,7 +166,75 @@
               </div>
             </div>
 
-            {{-- 3) السجلات الطبية --}}
+            {{-- ✅ NEW: 3) الزيارات --}}
+            <div role="tabpanel" class="tab-pane fade" id="tab-visits">
+              <div class="table-shell">
+                <div class="card-head" style="justify-content:space-between">
+                  <div><i class="fa fa-stethoscope"></i> زيارات المريض</div>
+                  @can('visit-create')
+                    <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#walkinModal">
+                      <i class="fa fa-bolt"></i> زيارة طارئة
+                    </button>
+                  @endcan
+                </div>
+
+                @if(isset($visits) && $visits->isNotEmpty())
+                  <div class="table-responsive">
+                    <table class="table table-striped table-bordered m-0">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>تاريخ الزيارة</th>
+                          <th>الطبيب</th>
+                          <th>الخدمة</th>
+                          <th>موعد مرتبط</th>
+                          <th>الحالة</th>
+                          <th>إجراءات</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @foreach($visits as $index => $visit)
+                          @php
+                            $vStatus = $visit->status ?? null;
+                            $vMap = [
+                              'open'      => 'مفتوحة',
+                              'closed'    => 'مقفولة',
+                              'cancelled' => 'ملغاة',
+                            ];
+                          @endphp
+                          <tr>
+                            <td>{{ $index + 1 }}</td>
+                            <td>{{ optional($visit->created_at)->format('Y-m-d H:i') }}</td>
+                            <td>{{ $visit->doctor?->full_name ?? '—' }}</td>
+                            <td>{{ $visit->service?->name ?? '—' }}</td>
+                            <td>{{ optional($visit->appointment?->scheduled_at)->format('Y-m-d H:i') ?? '—' }}</td>
+                            <td>
+                              @if($vStatus)
+                                <span class="badge">{{ $vMap[$vStatus] ?? $vStatus }}</span>
+                              @else
+                                <span class="text-muted">—</span>
+                              @endif
+                            </td>
+                            <td>
+                              @can('visit-list')
+                                <a class="btn btn-xs btn-info" href="{{ route('visits.show', encrypt($visit->id)) }}">عرض</a>
+                              @endcan
+                              @can('visit-print')
+                                <a class="btn btn-xs btn-primary" href="{{ route('visits.print', encrypt($visit->id)) }}">طباعة</a>
+                              @endcan
+                            </td>
+                          </tr>
+                        @endforeach
+                      </tbody>
+                    </table>
+                  </div>
+                @else
+                  <p class="text-center text-muted m-0" style="padding:14px">لا توجد زيارات مسجّلة لهذا المريض.</p>
+                @endif
+              </div>
+            </div>
+
+            {{-- 4) السجلات الطبية --}}
             <div role="tabpanel" class="tab-pane fade" id="tab-medical-records">
               <div class="table-shell">
                 <div class="card-head" style="justify-content:space-between">
@@ -206,7 +275,7 @@
               </div>
             </div>
 
-            {{-- 4) المرفقات --}}
+            {{-- 5) المرفقات --}}
             <div role="tabpanel" class="tab-pane fade" id="tab-attachments">
               <div class="card-clean">
                 <div class="card-head"><i class="fa fa-paperclip"></i> مرفقات المريض</div>
@@ -341,20 +410,17 @@
 @push('scripts')
 <script>
 (function(){
-  // لو المودال محبوس داخل عناصر لها transform، ننقله للـ body
   $('#walkinModal').appendTo('body');
 
   var $modal = $('#walkinModal');
   var $form  = $('#walkinForm');
   var $btn   = $('#walkinSubmit');
 
-  // فوكس أول حقل مفيد
   $modal.on('shown.bs.modal', function(){
     $form.find('select[name="doctor_id"], select, input, textarea')
          .filter(':visible:first').focus();
   });
 
-  // ريست بعد الإغلاق + فك تعطيل الزر
   $modal.on('hidden.bs.modal', function(){
     if ($form.length && $form[0]) $form[0].reset();
     if ($btn.length){
@@ -363,7 +429,6 @@
     }
   });
 
-  // منع الدبل كليك وإظهار سبينّر
   $form.on('submit', function(){
     if ($btn.length){
       $btn.data('_old', $btn.html());

@@ -83,7 +83,7 @@ body{background:var(--bg);}
   font-weight:700;
 }
 
-/* NEW: Badge للحالة */
+/* Badge للحالة */
 .ev-badge{
   display:inline-block;
   padding:2px 6px;
@@ -205,7 +205,7 @@ document.addEventListener('DOMContentLoaded', function(){
   const showTip=(h,x,y)=>{ tip.innerHTML=h; tip.style.left=(x+12)+'px'; tip.style.top=(y+12)+'px'; tip.style.display='block';}
   const hideTip=()=> tip.style.display='none';
 
-  /* Helpers NEW */
+  /* Helpers */
   const statusClass=(s)=>{
     const k=String(s||'').toLowerCase();
     return {
@@ -262,10 +262,10 @@ document.addEventListener('DOMContentLoaded', function(){
 
     eventTimeFormat:{hour:'2-digit',minute:'2-digit',hour12:false},
 
-    /* NEW: محتوى الحدث (patient/service/doctor + Badge) */
+    /* محتوى الحدث */
     eventContent:function(arg){
       const ep=arg.event.extendedProps||{};
-      const status=ep.status||'scheduled';
+      const status=ep.status||arg.event.extendedProps?.status||'scheduled';
       const dotClass=statusClass(status);
       const patient=getName(ep.patient||ep.patient_name);
       const doctor =getName(ep.doctor||ep.doctor_name);
@@ -277,7 +277,6 @@ document.addEventListener('DOMContentLoaded', function(){
       const wrap=document.createElement('div');
       wrap.className='ev-row';
 
-      // اسم المريض (أولوية أعلى من title)
       const primary = patient && patient!=='-' ? patient : (arg.event.title||'موعد');
 
       wrap.innerHTML=`
@@ -287,7 +286,6 @@ document.addEventListener('DOMContentLoaded', function(){
         ${start?`<span class="ev-time">${fmt(start)}${end?'–'+fmt(end):''}</span>`:''}
       `;
 
-      // سطر ثاني للخدمة + الدكتور
       const sub=document.createElement('div');
       sub.style.fontSize='12px';
       sub.style.opacity='0.9';
@@ -312,7 +310,6 @@ document.addEventListener('DOMContentLoaded', function(){
       info.el.style.borderColor=bg;
       info.el.style.color='#111';
 
-      /* Tooltip (safe for strings or objects) */
       const patient=getName(ep.patient||ep.patient_name);
       const phone   =(typeof ep.patient==='object' && ep.patient)? (ep.patient.phone||'') : (ep.phone||'');
       const doctor  =getName(ep.doctor||ep.doctor_name);
@@ -342,20 +339,30 @@ document.addEventListener('DOMContentLoaded', function(){
       info.el.addEventListener('mouseleave',onLeave);
     },
 
-    /* جلب الأحداث */
-    events:async(range,success,failure)=>{
-      try{
-        const params=new URLSearchParams({
-          from:fFrom.value || range.startStr.slice(0,10),
-          to:fTo.value   || range.endStr.slice(0,10),
-          doctor_id:fDoctor.value || '',
-          status:fStatus.value || ''
+    /* ✅ جلب الأحداث + Handling للـ limit */
+    events: async (range, success, failure) => {
+      try {
+        const params = new URLSearchParams({
+          from: fFrom.value || range.startStr.slice(0,10),
+          to:   fTo.value   || range.endStr.slice(0,10),
+          doctor_id: fDoctor.value || '',
+          status: fStatus.value || ''
         }).toString();
 
-        const res=await fetch("{{ route('appointments.calendar.api') }}?"+params);
-        const data=await res.json();
-        success(Array.isArray(data)?data:[]);
-      }catch(e){ failure(e); }
+        const res = await fetch("{{ route('appointments.calendar.api') }}?" + params);
+
+        // ✅ لو الفترة أكبر من 60 يوم → السيرفر يرجّع 422
+        if (!res.ok) {
+          const err = await res.json().catch(()=>({}));
+          alert(err.message || 'صار خطأ في جلب بيانات التقويم');
+          return success([]); // يرجّع فاضي
+        }
+
+        const data = await res.json();
+        success(Array.isArray(data) ? data : []);
+      } catch (e) {
+        failure(e);
+      }
     },
 
     eventClick:function(e){

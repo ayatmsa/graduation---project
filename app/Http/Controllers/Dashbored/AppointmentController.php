@@ -571,9 +571,9 @@ public function notifyNow(Request $r, string $enc)
 
     /* =================== التقويم =================== */
 
-    public function calendarView()
+      public function calendarView()
     {
-        $doctors = Doctor::where('active',1)->orderBy('full_name')->get();
+        $doctors = Doctor::where('active', 1)->orderBy('full_name')->get();
         return view('dashboard.appointments.calendar', compact('doctors'));
     }
 
@@ -581,18 +581,33 @@ public function notifyNow(Request $r, string $enc)
     {
         $r->validate([
             'from'      => ['required','date'],
-            'to'        => ['required','date'],
+            'to'        => ['required','date','after_or_equal:from'],
             'doctor_id' => ['nullable','exists:doctors,id'],
             'status'    => ['nullable','in:scheduled,completed,cancelled,no_show'],
+        ], [
+            'to.after_or_equal' => 'تاريخ النهاية لازم يكون بعد أو يساوي البداية',
         ]);
 
         $from = Carbon::parse($r->get('from'))->startOfDay();
         $to   = Carbon::parse($r->get('to'))->endOfDay();
 
+        // ✅ LIMIT: أقصى فترة 60 يوم (باش ما يتقلش التقويم)
+        $maxDays = 60;
+        $days = $from->diffInDays($to) + 1; // inclusive
+
+        if ($days > $maxDays) {
+            return response()->json([
+                'success'  => false,
+                'message'  => "الفترة كبيرة ({$days} يوم). اختاري فترة أقل من أو تساوي {$maxDays} يوم.",
+                'max_days' => $maxDays,
+                'days'     => $days,
+            ], 422);
+        }
+
         $events = Appointment::with(['patient','doctor','service'])
             ->whereBetween('scheduled_at', [$from, $to])
-            ->when($r->doctor_id, fn($q)=>$q->where('doctor_id', $r->doctor_id))
-            ->when($r->status, fn($q)=>$q->where('status', $r->status))
+            ->when($r->doctor_id, fn($q) => $q->where('doctor_id', $r->doctor_id))
+            ->when($r->status, fn($q) => $q->where('status', $r->status))
             ->orderBy('scheduled_at')
             ->get()
             ->map(function($a){
@@ -629,4 +644,5 @@ public function notifyNow(Request $r, string $enc)
 
         return response()->json($events);
     }
+
 }

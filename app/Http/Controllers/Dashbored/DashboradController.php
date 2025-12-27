@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\Patient;
 use App\Models\Doctor;
 use App\Models\Service;
+use App\Models\ContactMessage; // ✅ NEW
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,23 @@ class DashboradController extends Controller
                 ->limit(8)
                 ->get();
 
+            // ✅ NEW: Badges counts (Today / No-show Today / New Support Messages)
+            $todayStart = now()->startOfDay();
+            $todayEnd   = now()->endOfDay();
+
+            $todayCount = Appointment::query()
+                ->whereBetween('scheduled_at', [$todayStart, $todayEnd])
+                ->count();
+
+            $noShowTodayCount = Appointment::query()
+                ->whereBetween('scheduled_at', [$todayStart, $todayEnd])
+                ->where('status', 'no_show')
+                ->count();
+
+            $newMessagesCount = ContactMessage::query()
+                ->where('status', 'new')
+                ->count();
+
             return view('dashboard.home', compact(
                 'from','to','doctorId','serviceId',
                 'totalAppointments','newPatients',
@@ -82,7 +100,10 @@ class DashboradController extends Controller
                 'attendanceRate','cancellationRate','noShowRate',
                 'topService','topDoctor',
                 'doctors','services',
-                'todayAppointments'
+                'todayAppointments',
+
+                // ✅ NEW
+                'todayCount','noShowTodayCount','newMessagesCount'
             ));
 
         } catch (\Exception $e) {
@@ -139,7 +160,7 @@ class DashboradController extends Controller
             ->groupBy('status')
             ->get();
 
-        // Labels Arabic (باش الدونات تكون مفهومة)
+        // Labels Arabic
         $statusMap = [
             'scheduled'  => 'محجوز',
             'cancelled'  => 'ملغى',

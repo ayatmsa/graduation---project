@@ -91,6 +91,7 @@ return new class extends Migration {
             // تركيبات شائعة
             $table->index(['doctor_id','scheduled_at']);
             $table->index(['status','scheduled_at']);
+            
         });
 
         /*

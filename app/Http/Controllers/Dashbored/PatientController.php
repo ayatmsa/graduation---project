@@ -134,6 +134,10 @@ public function show($id)
         'medicalRecords.appointment',
         'medicalRecords.procedures.service',
         'attachments',
+        // ✅ لو تحبي تخليه eager load (اختياري)
+        // 'visits.doctor',
+        // 'visits.service',
+        // 'visits.appointment',
     ])->findOrFail($patient_id);
 
     // نتأكد لو اليوزر دكتور إنه من مرضاه
@@ -141,7 +145,7 @@ public function show($id)
 
     $user = \Illuminate\Support\Facades\Auth::user();
 
-    // 🔹 المواعيد (بنفس منطقك القديم)
+    // 🔹 المواعيد
     $appointmentsQuery = $patient->appointments()
         ->with(['doctor','service'])
         ->orderBy('scheduled_at', 'DESC');
@@ -153,12 +157,24 @@ public function show($id)
 
     $appointments = $appointmentsQuery->get();
 
+    // ✅ NEW: الزيارات Visits
+    // (ملاحظة: لو Visit ما فيه service/appointment احذفيهم من with)
+    $visitsQuery = $patient->visits()
+        ->with(['doctor','service','appointment'])
+        ->orderBy('created_at', 'DESC');
+
+    if ($user && $user->hasRole('doctor') && $user->doctor) {
+        $visitsQuery->where('doctor_id', $user->doctor->id);
+    }
+
+    $visits = $visitsQuery->get();
+
     // 🔹 السجلات الطبية
     $medicalRecordsQuery = $patient->medicalRecords()
         ->with(['doctor','appointment','procedures.service'])
         ->orderBy('created_at', 'DESC');
 
-    // نفس الفكرة: الدكتور يشوف غير سجلاته مع المريض
+    // الدكتور يشوف غير سجلاته مع المريض
     if ($user && $user->hasRole('doctor') && $user->doctor) {
         $medicalRecordsQuery->where('doctor_id', $user->doctor->id);
     }
@@ -167,8 +183,15 @@ public function show($id)
 
     ActivityLogger::activity($patient_id . ': عرض بيانات مريض');
 
-    return view('dashboard.patients.show', compact('patient','appointments','medicalRecords'));
+    return view('dashboard.patients.show', compact(
+        'patient',
+        'appointments',
+        'visits',          // ✅ NEW
+        'medicalRecords'
+    ));
 }
+
+
 
 
 
