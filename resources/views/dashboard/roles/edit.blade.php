@@ -3,27 +3,30 @@
 
 @push('head')
 <style>
-  .boxx{background:#fff;border:1px solid #e9ecef;border-radius:14px;padding:14px}
-  .headx{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .boxx{background:#fff;border:1px solid #e9ecef;border-radius:14px;padding:16px}
+  .headx{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
   .muted{color:#64748b;font-size:12px;font-weight:700}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   @media(max-width:991px){.grid2{grid-template-columns:1fr}}
-  .perm-wrap{border:1px solid #e9ecef;border-radius:12px;overflow:hidden}
+  .perm-wrap{border:1px solid #e9ecef;border-radius:12px;overflow:hidden;margin-top:12px}
   .perm-top{padding:10px 12px;border-bottom:1px solid #eef2f7;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .perm-body{padding:10px 12px;max-height:420px;overflow:auto}
-  .perm-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #eef2f7;border-radius:10px;margin-bottom:8px}
+  .perm-item{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid #eef2f7;border-radius:10px;margin-bottom:8px}
   .perm-item:hover{background:#f8fafc}
   .pill{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid #e9ecef;background:#f8fafc;font-weight:900;font-size:12px}
   .btn{border-radius:10px}
+  .perm-en{font-weight:900}
+  .perm-ar{display:block;color:#64748b;font-size:12px;margin-top:2px}
 </style>
 @endpush
 
 @section('content')
 <div class="container-fluid">
+
   <div class="headx">
     <div>
       <h3 style="margin:0"><i class="fa fa-pencil"></i> @yield('title')</h3>
-      <div class="muted">عدّل الاسم أو الأذونات</div>
+      <div class="muted">عدّلي الاسم أو الأذونات ببحث عربي أو إنجليزي</div>
     </div>
     <div>
       <a class="btn btn-default" href="{{ route('roles.index') }}"><i class="fa fa-arrow-right"></i> الرجوع</a>
@@ -37,19 +40,19 @@
 
       <div class="grid2">
         <div>
-          <label style="font-weight:800">اسم الصلاحية</label>
+          <label style="font-weight:800">اسم الصلاحية (Role Name)</label>
           <input type="text" class="form-control" name="name" value="{{ old('name', $role->name) }}" placeholder="الاسم">
           @error('name')<div class="text-danger"><strong>{{ $message }}</strong></div>@enderror
         </div>
 
         <div>
-          <label style="font-weight:800">بحث في الأذونات</label>
-          <input id="permSearch" type="text" class="form-control" placeholder="اكتب كلمة مثل: visit أو patient ...">
+          <label style="font-weight:800">بحث في الأذونات (عربي/إنجليزي)</label>
+          <input id="permSearch" type="text" class="form-control" placeholder="مثال: زيارة / مريض / visit / patient ...">
           <div class="muted" style="margin-top:6px">فلتر داخل الصفحة فقط.</div>
         </div>
       </div>
 
-      <div style="margin-top:12px" class="perm-wrap">
+      <div class="perm-wrap">
         <div class="perm-top">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <b>الأذونات</b>
@@ -67,14 +70,27 @@
 
         <div class="perm-body" id="permList">
           @foreach($permission as $p)
-            <label class="perm-item perm-row" data-text="{{ strtolower($p->name) }}">
+            @php
+              $ar = __('permissions.'.$p->name);
+              $arText = ($ar !== 'permissions.'.$p->name) ? $ar : '';
+              $searchText = strtolower(trim($p->name.' '.$arText));
+              $isChecked = in_array($p->id, $rolePermissions);
+            @endphp
+
+            <label class="perm-item perm-row" data-text="{{ $searchText }}">
               <input type="checkbox"
                      name="permission[]"
                      value="{{ $p->id }}"
-                     {{ in_array($p->id, $rolePermissions) ? 'checked' : '' }}>
-              <span style="font-weight:800">{{ $p->name }}</span>
+                     {{ $isChecked ? 'checked' : '' }}>
+              <div>
+                <span class="perm-en">{{ $p->name }}</span>
+                @if($arText)
+                  <span class="perm-ar">{{ $arText }}</span>
+                @endif
+              </div>
             </label>
           @endforeach
+
           @error('permission')<div class="text-danger"><strong>{{ $message }}</strong></div>@enderror
         </div>
       </div>
@@ -105,7 +121,7 @@
   function applyFilter(){
     const q = (search.value || '').toLowerCase().trim();
     rows.forEach(r => {
-      const t = r.getAttribute('data-text') || '';
+      const t = (r.getAttribute('data-text') || '');
       r.style.display = (!q || t.includes(q)) ? '' : 'none';
     });
   }

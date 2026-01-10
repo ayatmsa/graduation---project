@@ -573,7 +573,7 @@ public function notifyNow(Request $r, string $enc)
 
       public function calendarView()
     {
-        $doctors = Doctor::where('active', 1)->orderBy('full_name')->get();
+        $doctors = Doctor::where('active',1)->orderBy('full_name')->get();
         return view('dashboard.appointments.calendar', compact('doctors'));
     }
 
@@ -591,7 +591,7 @@ public function notifyNow(Request $r, string $enc)
         $from = Carbon::parse($r->get('from'))->startOfDay();
         $to   = Carbon::parse($r->get('to'))->endOfDay();
 
-        // ✅ LIMIT: أقصى فترة 60 يوم (باش ما يتقلش التقويم)
+        // ✅ LIMIT: أقصى فترة 60 يوم (باش ما يتقلش)
         $maxDays = 60;
         $days = $from->diffInDays($to) + 1; // inclusive
 
@@ -606,8 +606,8 @@ public function notifyNow(Request $r, string $enc)
 
         $events = Appointment::with(['patient','doctor','service'])
             ->whereBetween('scheduled_at', [$from, $to])
-            ->when($r->doctor_id, fn($q) => $q->where('doctor_id', $r->doctor_id))
-            ->when($r->status, fn($q) => $q->where('status', $r->status))
+            ->when($r->doctor_id, fn($q)=>$q->where('doctor_id', $r->doctor_id))
+            ->when($r->status, fn($q)=>$q->where('status', $r->status))
             ->orderBy('scheduled_at')
             ->get()
             ->map(function($a){
@@ -644,5 +644,6 @@ public function notifyNow(Request $r, string $enc)
 
         return response()->json($events);
     }
+
 
 }

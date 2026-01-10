@@ -108,6 +108,19 @@ body{background:var(--bg);}
   box-shadow:0 4px 20px rgba(0,0,0,0.25);
 }
 
+/* ✅ تنبيه خفيف للفترة الكبيرة */
+.range-alert{
+  display:none;
+  background:#fff7ed;
+  border:1px solid #fed7aa;
+  color:#9a3412;
+  border-radius:12px;
+  padding:10px 12px;
+  font-weight:800;
+  margin-bottom:10px;
+}
+.range-alert .small{font-weight:700;color:#b45309;font-size:12px}
+
 /* طباعة */
 @media print{
   .no-print{display:none!important}
@@ -116,6 +129,12 @@ body{background:var(--bg);}
 </style>
 
 <div class="box-content">
+
+  {{-- ✅ تنبيه الفترة (Limit 60 يوم) --}}
+  <div id="rangeAlert" class="range-alert no-print">
+    <div id="rangeAlertMsg">الفترة كبيرة.</div>
+    <div class="small">نصيحة: اختاري شهر أو أسبوع باش يكون سريع.</div>
+  </div>
 
   {{-- العنوان + الفلاتر --}}
   <div class="no-print" style="display:flex;justify-content:space-between;flex-wrap:wrap;align-items:end;margin-bottom:10px">
@@ -197,6 +216,18 @@ document.addEventListener('DOMContentLoaded', function(){
   const exportXlsx=document.getElementById('exportXlsx');
   const printBtn=document.getElementById('printBtn');
 
+  const rangeAlert = document.getElementById('rangeAlert');
+  const rangeAlertMsg = document.getElementById('rangeAlertMsg');
+  const showRangeAlert = (msg)=>{
+    if(!rangeAlert) return;
+    rangeAlertMsg.textContent = msg || 'الفترة كبيرة.';
+    rangeAlert.style.display = 'block';
+  };
+  const hideRangeAlert = ()=>{
+    if(!rangeAlert) return;
+    rangeAlert.style.display = 'none';
+  };
+
   /* Tooltip */
   const tip=document.createElement('div');
   tip.className='fc-tooltip';
@@ -265,7 +296,7 @@ document.addEventListener('DOMContentLoaded', function(){
     /* محتوى الحدث */
     eventContent:function(arg){
       const ep=arg.event.extendedProps||{};
-      const status=ep.status||arg.event.extendedProps?.status||'scheduled';
+      const status=ep.status||'scheduled';
       const dotClass=statusClass(status);
       const patient=getName(ep.patient||ep.patient_name);
       const doctor =getName(ep.doctor||ep.doctor_name);
@@ -310,6 +341,7 @@ document.addEventListener('DOMContentLoaded', function(){
       info.el.style.borderColor=bg;
       info.el.style.color='#111';
 
+      /* Tooltip */
       const patient=getName(ep.patient||ep.patient_name);
       const phone   =(typeof ep.patient==='object' && ep.patient)? (ep.patient.phone||'') : (ep.phone||'');
       const doctor  =getName(ep.doctor||ep.doctor_name);
@@ -339,28 +371,35 @@ document.addEventListener('DOMContentLoaded', function(){
       info.el.addEventListener('mouseleave',onLeave);
     },
 
-    /* ✅ جلب الأحداث + Handling للـ limit */
-    events: async (range, success, failure) => {
-      try {
-        const params = new URLSearchParams({
-          from: fFrom.value || range.startStr.slice(0,10),
-          to:   fTo.value   || range.endStr.slice(0,10),
-          doctor_id: fDoctor.value || '',
-          status: fStatus.value || ''
+    /* ✅ جلب الأحداث + handling 422 */
+    events: async(range, success, failure)=>{
+      try{
+        hideRangeAlert();
+
+        const params=new URLSearchParams({
+          from:fFrom.value || range.startStr.slice(0,10),
+          to:fTo.value   || range.endStr.slice(0,10),
+          doctor_id:fDoctor.value || '',
+          status:fStatus.value || ''
         }).toString();
 
-        const res = await fetch("{{ route('appointments.calendar.api') }}?" + params);
+        const res = await fetch("{{ route('appointments.calendar.api') }}?"+params);
 
-        // ✅ لو الفترة أكبر من 60 يوم → السيرفر يرجّع 422
-        if (!res.ok) {
-          const err = await res.json().catch(()=>({}));
-          alert(err.message || 'صار خطأ في جلب بيانات التقويم');
-          return success([]); // يرجّع فاضي
+        // ✅ لو Limit رجع 422 نطلع رسالة ونرجع events فاضية
+        if(res.status === 422){
+          let msg = 'الفترة كبيرة، رجاء اختاري فترة أصغر.';
+          try{
+            const err = await res.json();
+            msg = err.message || msg;
+          }catch(e){}
+          showRangeAlert(msg);
+          success([]); // مهم: نفرغ التقويم بدل ما يعلق
+          return;
         }
 
         const data = await res.json();
-        success(Array.isArray(data) ? data : []);
-      } catch (e) {
+        success(Array.isArray(data)?data:[]);
+      }catch(e){
         failure(e);
       }
     },
@@ -375,7 +414,12 @@ document.addEventListener('DOMContentLoaded', function(){
   /* فلاتر */
   const refetch=()=> cal.refetchEvents();
   applyBtn.addEventListener('click',refetch);
-  resetBtn.addEventListener('click',()=>{ fFrom.value=''; fTo.value=''; refetch(); });
+  resetBtn.addEventListener('click',()=>{
+    fFrom.value='';
+    fTo.value='';
+    hideRangeAlert();
+    refetch();
+  });
   fDoctor.addEventListener('change',refetch);
   fStatus.addEventListener('change',refetch);
 
