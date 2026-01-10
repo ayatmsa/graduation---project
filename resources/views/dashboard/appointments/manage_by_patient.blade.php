@@ -109,7 +109,6 @@
           <hr>
           <h4 class="text-primary">إضافة موعد جديد لهذا المريض</h4>
 
-          {{-- ✅ افتحي الـform ولا تسكريه إلا بعد الزر --}}
           <form id="appointmentAddForm"
                 method="POST"
                 action="{{ route('appointments.storeForPatient', $patient->id) }}">
@@ -132,14 +131,18 @@
                 </div>
               </div>
 
-              {{-- الخدمة --}}
+              {{-- ✅ الخدمة (مع data-duration) --}}
               <div class="col-md-4">
                 <div class="form-group">
                   <label>الخدمة / العلاج</label>
-                  <select name="service_id" class="form-control">
+                  <select name="service_id" class="form-control" id="serviceSelect">
                     <option value="">-- اختر الخدمة (اختياري) --</option>
                     @foreach($services as $service)
-                      <option value="{{ $service->id }}" {{ old('service_id')==$service->id?'selected':'' }}>
+                      <option
+                        value="{{ $service->id }}"
+                        data-duration="{{ (int)($service->default_duration_minutes ?? 30) }}"
+                        {{ old('service_id')==$service->id?'selected':'' }}
+                      >
                         {{ $service->name }}
                       </option>
                     @endforeach
@@ -168,12 +171,16 @@
             </div>
 
             <div class="row">
-              {{-- المدة --}}
+              {{-- ✅ المدة (id) --}}
               <div class="col-md-3">
                 <div class="form-group">
                   <label>المدة (دقيقة)</label>
-                  <input type="number" name="duration_minutes" class="form-control"
-                         value="{{ old('duration_minutes',30) }}" min="10" max="480">
+                  <input type="number"
+                         name="duration_minutes"
+                         id="durationInput"
+                         class="form-control"
+                         value="{{ old('duration_minutes',30) }}"
+                         min="10" max="480">
                   @error('duration_minutes')<span class="text-danger">{{ $message }}</span>@enderror
                 </div>
               </div>
@@ -206,7 +213,6 @@
               <i class="fa fa-check-circle"></i> إضافة الموعد
             </button>
           </form>
-          {{-- ✅ هنا تسكري الـform فقط --}}
           @endcan
 
         </div>
@@ -312,11 +318,42 @@
 
 <script>
 document.addEventListener('DOMContentLoaded',function(){
+
+  /* ✅ AUTO DURATION FROM SERVICE */
+  const serviceSelect  = document.getElementById('serviceSelect');
+  const durationInput  = document.getElementById('durationInput');
+
+  function applyServiceDuration(){
+    if(!serviceSelect || !durationInput) return;
+    const opt = serviceSelect.options[serviceSelect.selectedIndex];
+    const dur = opt ? parseInt(opt.getAttribute('data-duration') || '0', 10) : 0;
+
+    // لو المستخدم ما لمس المدة يدوي، عبّيها من الخدمة
+    if (!durationInput.dataset.touched) {
+      if(dur > 0) durationInput.value = dur;
+    }
+  }
+
+  if(durationInput){
+    durationInput.addEventListener('input', () => durationInput.dataset.touched = '1');
+  }
+
+  if(serviceSelect){
+    serviceSelect.addEventListener('change', () => {
+      if(durationInput) durationInput.dataset.touched = '';
+      applyServiceDuration();
+    });
+
+    // لو فيه old(service_id) مختارة، طبّق مباشرة
+    applyServiceDuration();
+  }
+
+  /* -------------------- كودك القديم -------------------- */
   const addForm = document.getElementById('appointmentAddForm');
   const doctorSel = addForm ? addForm.querySelector('select[name="doctor_id"]') : null;
   const dateInput = addForm ? addForm.querySelector('input[name="date"]') : null;
   const timeInput = addForm ? addForm.querySelector('input[name="time"]') : null;
-  const durationInput = addForm ? addForm.querySelector('input[name="duration_minutes"]') : null;
+  const durationInputOld = addForm ? addForm.querySelector('input[name="duration_minutes"]') : null;
 
   const scheduleBox  = document.getElementById('doctor-day-schedule-box');
   const scheduleBody = document.getElementById('doctor-day-schedule-body');
@@ -371,7 +408,7 @@ document.addEventListener('DOMContentLoaded',function(){
   async function hasConflict(){
     if(!doctorSel || !dateInput || !timeInput) return false;
     const doctorId=doctorSel.value, dateVal=dateInput.value, timeVal=timeInput.value;
-    const duration=(durationInput && durationInput.value)?parseInt(durationInput.value,10):30;
+    const duration=(durationInputOld && durationInputOld.value)?parseInt(durationInputOld.value,10):30;
     if(!doctorId || !dateVal || !timeVal) return false;
     try{
       const resp=await fetch(doctorScheduleUrl+'?doctor_id='+doctorId+'&date='+dateVal, {cache:'no-store'});
@@ -469,6 +506,7 @@ document.addEventListener('DOMContentLoaded',function(){
       }
     });
   });
+
 });
 </script>
 @endsection
