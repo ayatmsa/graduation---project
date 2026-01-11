@@ -8,22 +8,20 @@ use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // 1) صلاحيات
+        // ===== System Seeds (دائمًا) =====
         $this->call([
             PermissionTableSeeder::class,
             RoleSeeder::class,
-            SpecialtiesSeeder::class,   
-                    DoctorSeeder::class,
-            PatientSeeder::class,
-            ServiceSeeder::class,
-            ]);
 
-        // 2) (اختياري) إنشاء أول مستخدم سوبر أدمن
+            SpecialtiesSeeder::class,
+            ServiceSeeder::class,
+            DoctorSeeder::class,
+            PatientSeeder::class,
+        ]);
+
+        // Super Admin (مرة وحدة)
         if (! User::where('email', 'admin@clinic.test')->exists()) {
             $user = User::create([
                 'username' => 'superadmin',
@@ -31,8 +29,15 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password123'),
                 'active'   => 1,
             ]);
-
             $user->assignRole('super_admin');
+        }
+
+        // ===== Demo Seeds (Local/Testing فقط) =====
+        if (app()->environment(['local','testing'])) {
+            $this->call([
+        DemoAppointmentsSeeder::class,
+        DemoVisitsSeeder::class,
+        DemoDentalProceduresSeeder::class,            ]);
         }
     }
 }

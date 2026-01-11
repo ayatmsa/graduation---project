@@ -10,6 +10,9 @@ class RoleSeeder extends Seeder
 {
     public function run(): void
     {
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // (اختياري) ضمان وجود كل permissions بالـ web guard
         $allPermissions = [
             'role-list','role-create','role-edit','role-delete',
             'user-list','user-create','user-edit','user-delete','user-changestatus',
@@ -17,31 +20,27 @@ class RoleSeeder extends Seeder
             'doctor-list','doctor-create','doctor-edit','doctor-delete','doctor-schedule-manage',
             'patient-list','patient-create','patient-edit','patient-delete','patient-files-upload',
             'appointment-list','appointment-create','appointment-edit','appointment-cancel','report-appointments',
-            'service-list','service-create','service-edit','service-delete',
-            'medical-record-list','medical-record-create','medical-record-edit',
+            'service-list','service-create','service-edit','service-delete','service-changestatus',
+            'medical-record-list','medical-record-create','medical-record-edit','medical-record-delete',
             'dental-chart-view','dental-chart-update',
             'dashboard-view','report-view',
             'contact-message-list','notification-send',
-
-            'visit-list','visit-create','visit-close','visit-cancel','visit-reopen',
-            'visit-archive','visit-restore','visit-force-delete',
-
+            'visit-list','visit-create','visit-close','visit-cancel','visit-reopen','visit-archive','visit-restore','visit-force-delete',
             'support-list','support-edit','support-delete',
-
             'audit-log-list',
         ];
 
         foreach ($allPermissions as $p) {
-            Permission::firstOrCreate(['name' => $p]);
+            Permission::firstOrCreate(['name' => $p, 'guard_name' => 'web']);
         }
 
-        $superAdmin   = Role::firstOrCreate(['name' => 'super_admin']);
-        $admin        = Role::firstOrCreate(['name' => 'admin']);
-        $doctor       = Role::firstOrCreate(['name' => 'doctor']);
-        $receptionist = Role::firstOrCreate(['name' => 'receptionist']);
-        $nurse        = Role::firstOrCreate(['name' => 'nurse']);
+        $superAdmin   = Role::firstOrCreate(['name' => 'super_admin',   'guard_name' => 'web']);
+        $admin        = Role::firstOrCreate(['name' => 'admin',         'guard_name' => 'web']);
+        $doctor       = Role::firstOrCreate(['name' => 'doctor',        'guard_name' => 'web']);
+        $receptionist = Role::firstOrCreate(['name' => 'receptionist',  'guard_name' => 'web']);
+        $nurse        = Role::firstOrCreate(['name' => 'nurse',         'guard_name' => 'web']);
 
-        $superAdmin->syncPermissions(Permission::all());
+        $superAdmin->syncPermissions(Permission::where('guard_name','web')->get());
 
         $admin->syncPermissions([
             'role-list','role-create','role-edit','role-delete',
@@ -50,27 +49,22 @@ class RoleSeeder extends Seeder
             'doctor-list','doctor-create','doctor-edit','doctor-delete','doctor-schedule-manage',
             'patient-list','patient-create','patient-edit','patient-delete','patient-files-upload',
             'appointment-list','appointment-create','appointment-edit','appointment-cancel','report-appointments',
-            'service-list','service-create','service-edit','service-delete',
-            'medical-record-list','medical-record-create','medical-record-edit',
+            'service-list','service-create','service-edit','service-delete','service-changestatus',
+            'medical-record-list','medical-record-create','medical-record-edit','medical-record-delete',
             'dental-chart-view','dental-chart-update',
             'dashboard-view','report-view',
             'contact-message-list','notification-send',
-
-            'visit-list','visit-create','visit-close','visit-cancel','visit-reopen',
-            'visit-archive','visit-restore','visit-force-delete',
-
+            'visit-list','visit-create','visit-close','visit-cancel','visit-reopen','visit-archive','visit-restore','visit-force-delete',
             'support-list','support-edit','support-delete',
-
             'audit-log-list',
         ]);
 
         $doctor->syncPermissions([
             'patient-list',
+            'appointment-list','doctor-schedule-manage','report-appointments',
             'medical-record-list','medical-record-create','medical-record-edit',
             'dental-chart-view','dental-chart-update',
-            'appointment-list','doctor-schedule-manage','report-appointments',
             'dashboard-view',
-
             'visit-list','visit-create','visit-close','visit-cancel','visit-reopen',
         ]);
 
@@ -78,14 +72,13 @@ class RoleSeeder extends Seeder
             'patient-list','patient-create',
             'appointment-list','appointment-create','appointment-edit','appointment-cancel','report-appointments',
             'contact-message-list','notification-send',
-
             'visit-list','visit-create','visit-cancel',
         ]);
 
         $nurse->syncPermissions([
             'patient-list',
-            'medical-record-list','medical-record-create',
             'appointment-list',
+            'medical-record-list','medical-record-create',
             'visit-list',
         ]);
     }
