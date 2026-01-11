@@ -193,14 +193,23 @@
   .odo-title{font-weight:700;color:#334155;margin-bottom:10px}
   .odo-sub{margin:0 0 8px 0;font-size:13px;color:#475569;font-weight:700}
 
-  .odo-section{position:relative;padding:14px 10px;border-radius:12px;overflow:hidden;background:#fff}
-  .odo-section + .odo-section{margin-top:14px}
+  /* ✅ قللنا padding باش ما يعطيش فراغ */
+  .odo-section{
+    position:relative;
+    padding:6px 0;      /* كان 14px 10px */
+    border-radius:12px;
+    overflow:hidden;
+    background:#fff
+  }
+  .odo-section + .odo-section{margin-top:10px}
 
-  /* ✅✅✅ تقليل أكثر للمسافات بين الأسنان */
+  /* ✅✅✅ لصق كامل: gap = 0 */
   .odo-grid{
     display:grid;
-    grid-template-columns: repeat(8, 50px) 18px repeat(8, 50px); /* كان 58px و 28px */
-    gap:3px; /* كان 6px */
+    grid-template-columns: repeat(8, 44px) 6px repeat(8, 44px);
+    column-gap:0 !important;
+    row-gap:0 !important;
+    gap:0 !important;
     justify-content:center;
     align-items:end;
     position:relative;
@@ -210,22 +219,38 @@
 
   .midline-col{
     grid-column:9;
-    height:86px; /* كان 92px */
-    border-left:2px dashed #cbd5e1;
+    height:82px;
+    border-left:1px dashed #cbd5e1;
     justify-self:center;
     align-self:end;
+    margin:0 !important;
+    padding:0 !important;
   }
   .odo-grid.lower .midline-col{align-self:start}
 
   .tooth-cell{
-    width:50px; /* كان 58px */
+    width:44px;
+    margin:0 !important;
+    padding:0 !important;
     display:flex;
     flex-direction:column;
     align-items:center;
-    gap:4px; /* كان 6px */
+    gap:1px; /* رقم السن فقط */
   }
-  .tooth-num{font-size:12px;color:#64748b}
-  .tooth-svg{width:44px;height:86px;display:block} /* كان 48px/92px */
+  .tooth-num{
+    font-size:11px;
+    line-height:11px;
+    margin:0 !important;
+    padding:0 !important;
+    color:#64748b
+  }
+  .tooth-svg{
+    width:44px;
+    height:82px;
+    display:block;
+    margin:0 !important;
+    padding:0 !important;
+  }
 
   .tooth{cursor:pointer}
   .tooth-outline{fill:#fff;stroke:#cbd5e1;stroke-width:1.8;vector-effect:non-scaling-stroke}
