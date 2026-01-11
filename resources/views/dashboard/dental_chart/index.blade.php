@@ -7,7 +7,6 @@
   $canCreate = $user?->can('medical-record-create');
   $canDelete = $user?->can('medical-record-delete');
 
-  // ✅ نعتمد على المتغير اللي جا من الكنترولر (ولو مش موجود نرجع للـ request)
   $visitId   = $visitId ?? (request()->integer('visit_id') ?: null);
 
   function toothTypeForPos($pos){
@@ -36,7 +35,6 @@
         cancelled:'#9CA3AF'
       },
 
-      // ✅ Tooltip: آخر إجراء
       tip:{ show:false, x:0, y:0, tooth:null, last:null },
 
       statusLabel(s){
@@ -54,7 +52,6 @@
         this.paint();
       },
 
-      // ✅ فلتر الزيارة: يبدّل visitId + يعدّل URL + reload بيانات من API
       async onVisitChange(v){
         this.visitId = v ? parseInt(v) : null;
 
@@ -86,7 +83,6 @@
         }
       },
 
-      // ✅ Tooltip: آخر status + آخر خدمة + تاريخ
       showTipFor(n){
         this.tip.tooth = n;
         const t = this.teeth[n] || { status:'clear', history:[] };
@@ -200,11 +196,11 @@
   .odo-section{position:relative;padding:14px 10px;border-radius:12px;overflow:hidden;background:#fff}
   .odo-section + .odo-section{margin-top:14px}
 
-  /* ✅✅✅ تقليل المسافات بين الأسنان */
+  /* ✅✅✅ تقليل أكثر للمسافات بين الأسنان */
   .odo-grid{
     display:grid;
-    grid-template-columns: repeat(8, 58px) 28px repeat(8, 58px);
-    gap:6px;
+    grid-template-columns: repeat(8, 50px) 18px repeat(8, 50px); /* كان 58px و 28px */
+    gap:3px; /* كان 6px */
     justify-content:center;
     align-items:end;
     position:relative;
@@ -214,7 +210,7 @@
 
   .midline-col{
     grid-column:9;
-    height:92px;
+    height:86px; /* كان 92px */
     border-left:2px dashed #cbd5e1;
     justify-self:center;
     align-self:end;
@@ -222,14 +218,14 @@
   .odo-grid.lower .midline-col{align-self:start}
 
   .tooth-cell{
-    width:58px;
+    width:50px; /* كان 58px */
     display:flex;
     flex-direction:column;
     align-items:center;
-    gap:6px
+    gap:4px; /* كان 6px */
   }
   .tooth-num{font-size:12px;color:#64748b}
-  .tooth-svg{width:48px;height:92px;display:block}
+  .tooth-svg{width:44px;height:86px;display:block} /* كان 48px/92px */
 
   .tooth{cursor:pointer}
   .tooth-outline{fill:#fff;stroke:#cbd5e1;stroke-width:1.8;vector-effect:non-scaling-stroke}
@@ -308,6 +304,7 @@
   <div class="odo-panel">
     <div class="odo-title">Odontogram + فك (مساوي + تلوين صحيح)</div>
 
+    {{-- SVG symbols --}}
     <svg width="0" height="0" style="position:absolute">
       <defs>
         <symbol id="sym-incisor" viewBox="0 0 60 92">
@@ -407,7 +404,7 @@
           <div class="tooth-cell" style="grid-column: {{ $col }};">
             <div class="tooth-num">{{ $n }}</div>
             <svg class="tooth-svg" viewBox="0 0 60 92">
-              {{-- ✅✅✅ هنا التعديل: نقلب X فقط (يمين/يسار) بدون قلب Y --}}
+              {{-- ✅ قلب X فقط (يمين/يسار) بدون قلب Y --}}
               <g id="tooth-{{ $n }}" class="tooth"
                  @mouseenter="showTipFor({{ $n }})" @mousemove="moveTip($event)" @mouseleave="hideTip()"
                  transform="translate(60,0) scale(-1,1)">
