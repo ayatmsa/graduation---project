@@ -200,10 +200,11 @@
   .odo-section{position:relative;padding:14px 10px;border-radius:12px;overflow:hidden;background:#fff}
   .odo-section + .odo-section{margin-top:14px}
 
+  /* ✅✅✅ تقليل المسافات بين الأسنان */
   .odo-grid{
     display:grid;
-    grid-template-columns: repeat(8, 70px) 40px repeat(8, 70px);
-    gap:10px;
+    grid-template-columns: repeat(8, 58px) 28px repeat(8, 58px);
+    gap:6px;
     justify-content:center;
     align-items:end;
     position:relative;
@@ -220,9 +221,15 @@
   }
   .odo-grid.lower .midline-col{align-self:start}
 
-  .tooth-cell{width:70px;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .tooth-cell{
+    width:58px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px
+  }
   .tooth-num{font-size:12px;color:#64748b}
-  .tooth-svg{width:56px;height:92px;display:block}
+  .tooth-svg{width:48px;height:92px;display:block}
 
   .tooth{cursor:pointer}
   .tooth-outline{fill:#fff;stroke:#cbd5e1;stroke-width:1.8;vector-effect:non-scaling-stroke}
@@ -269,7 +276,6 @@
     <h3 class="m-0">🦷 مخطط الأسنان — {{ $patient->full_name }}</h3>
 
     <div class="d-flex align-items-center" style="gap:10px;flex-wrap:wrap;">
-      {{-- ✅ Dropdown (فقط لو فيه زيارات) --}}
       @if(($visits ?? collect())->count())
         <select class="form-control" style="min-width:220px" @change="onVisitChange($event.target.value)">
           <option value="" {{ $visitId ? '' : 'selected' }}>كل الزيارات</option>
@@ -291,7 +297,6 @@
     </div>
   </div>
 
-  {{-- Legend --}}
   <div class="dental-legend">
     <span class="legend-item"><span class="legend-color" style="background:#10B981"></span> منجز/نظيف</span>
     <span class="legend-item"><span class="legend-color" style="background:#3B82F6"></span> حشوة/خطة</span>
@@ -303,7 +308,6 @@
   <div class="odo-panel">
     <div class="odo-title">Odontogram + فك (مساوي + تلوين صحيح)</div>
 
-    {{-- SVG symbols --}}
     <svg width="0" height="0" style="position:absolute">
       <defs>
         <symbol id="sym-incisor" viewBox="0 0 60 92">
@@ -403,9 +407,10 @@
           <div class="tooth-cell" style="grid-column: {{ $col }};">
             <div class="tooth-num">{{ $n }}</div>
             <svg class="tooth-svg" viewBox="0 0 60 92">
+              {{-- ✅✅✅ هنا التعديل: نقلب X فقط (يمين/يسار) بدون قلب Y --}}
               <g id="tooth-{{ $n }}" class="tooth"
                  @mouseenter="showTipFor({{ $n }})" @mousemove="moveTip($event)" @mouseleave="hideTip()"
-                 transform="translate(60,92) scale(-1,-1)">
+                 transform="translate(60,0) scale(-1,1)">
                 <use href="{{ $sym }}"></use>
 
                 <path class="surface" @click.stop="openTooth({{ $n }}, 'O')" d="M22 26 L38 26 L36 42 L24 42 Z"/>
