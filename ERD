@@ -1,0 +1,168 @@
+https://dbdiagram.io/d
+
+
+Table users {
+  id bigint [pk, increment]
+  username varchar
+  email varchar
+  password varchar
+  active boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table roles {
+  id bigint [pk, increment]
+  name varchar
+  guard_name varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table permissions {
+  id bigint [pk, increment]
+  name varchar
+  guard_name varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table model_has_roles {
+  role_id bigint
+  model_type varchar
+  model_id bigint
+  indexes {
+    (role_id, model_id, model_type)
+  }
+}
+
+Table role_has_permissions {
+  permission_id bigint
+  role_id bigint
+  indexes {
+    (permission_id, role_id)
+  }
+}
+
+Table specialties {
+  id bigint [pk, increment]
+  name varchar
+  active boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table services {
+  id bigint [pk, increment]
+  name varchar
+  price decimal
+  active boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table doctors {
+  id bigint [pk, increment]
+  user_id bigint [ref: > users.id]
+  specialty_id bigint [ref: > specialties.id]
+  full_name varchar
+  license_number varchar
+  phone varchar
+  notes text
+  active boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table doctor_working_hours {
+  id bigint [pk, increment]
+  doctor_id bigint [ref: > doctors.id]
+  weekday int // 0=Sun ... 6=Sat
+  start_time time
+  end_time time
+  active boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table doctor_day_offs {
+  id bigint [pk, increment]
+  doctor_id bigint [ref: > doctors.id]
+  off_date date
+  reason varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients {
+  id bigint [pk, increment]
+  full_name varchar
+  phone varchar
+  active boolean
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table appointments {
+  id bigint [pk, increment]
+  doctor_id bigint [ref: > doctors.id]
+  patient_id bigint [ref: > patients.id]
+  service_id bigint [ref: > services.id, null]
+  scheduled_at datetime
+  duration_minutes int
+  status varchar // scheduled, completed, cancelled, no_show
+  notes text
+  cancel_reason varchar
+  created_by bigint [ref: > users.id]
+  cancelled_by bigint [ref: > users.id, null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table medical_records {
+  id bigint [pk, increment]
+  patient_id bigint [ref: > patients.id]
+  doctor_id bigint [ref: > doctors.id]
+  appointment_id bigint [ref: > appointments.id, null]
+  record_type varchar // default dental
+  chief_complaint text
+  diagnosis text
+  treatment_plan text
+  notes text
+  next_visit_date date
+  created_by bigint [ref: > users.id]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table dental_procedures {
+  id bigint [pk, increment]
+  medical_record_id bigint [ref: > medical_records.id]
+  tooth_number varchar
+  tooth_surface varchar
+  service_id bigint [ref: > services.id, null]
+  status varchar // planned, in_progress, done, cancelled
+  amount decimal
+  discount decimal
+  total decimal
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patient_attachments {
+  id bigint [pk, increment]
+  patient_id bigint [ref: > patients.id]
+  medical_record_id bigint [ref: > medical_records.id, null]s
+  appointment_id bigint [ref: > appointments.id, null]
+  type varchar // xray, photo, report, lab, other
+  file_path varchar
+  original_name varchar
+  mime_type varchar
+  size_in_bytes bigint
+  notes text
+  uploaded_by bigint [ref: > users.id]
+  created_at timestamp
+  updated_at timestamp
+}

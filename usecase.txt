@@ -1,0 +1,179 @@
+https://editor.plantuml.com/
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor Admin
+actor Reception as Staff
+actor Doctor
+
+rectangle "DentisPanel" {
+
+  package "Authentication" {
+    usecase "Login / Logout" as UC_Login
+    usecase "Change Password" as UC_ChangePwd
+    usecase "Manage Profile + Upload Image" as UC_Profile
+  }
+
+  package "Users & Roles" {
+    usecase "Manage Users" as UC_Users
+    usecase "Toggle User Status" as UC_UserStatus
+    usecase "Manage Roles & Permissions" as UC_Roles
+  }
+
+  package "Clinic Setup" {
+    usecase "Manage Specialties" as UC_Specialties
+    usecase "Manage Services" as UC_Services
+  }
+
+  package "Doctors" {
+    usecase "Manage Doctors" as UC_Doctors
+    usecase "Manage Doctor Schedule" as UC_DoctorSchedule
+    usecase "Manage Doctor Day-Offs" as UC_DoctorDayOffs
+  }
+
+  package "Patients" {
+    usecase "Manage Patients" as UC_Patients
+    usecase "Toggle Patient Status" as UC_PatientStatus
+    usecase "View Patient File" as UC_PatientFile
+  }
+
+  package "Appointments" {
+    usecase "Manage Appointments (List)" as UC_AppList
+    usecase "Manage Appointments by Patient" as UC_AppByPatient
+    usecase "Create Appointment for Patient" as UC_AppCreate
+    usecase "Edit Appointment" as UC_AppEdit
+    usecase "Cancel Appointment" as UC_AppCancel
+    usecase "Quick Status (Completed/No-show)" as UC_AppQuick
+    usecase "Doctor Day Schedule (AJAX)" as UC_DoctorDaySchedule
+    usecase "Today Appointments" as UC_AppToday
+  }
+
+  package "Medical Records" {
+    usecase "Create Medical Record" as UC_MRCreate
+    usecase "View Medical Record" as UC_MRView
+    usecase "Edit Medical Record" as UC_MREdit
+    usecase "Delete Medical Record" as UC_MRDelete
+    usecase "Print Medical Record" as UC_MRPrint
+    usecase "Attach Files (X-ray/Photo/Report)" as UC_Attach
+    usecase "Dental Procedures (per tooth)" as UC_Procedures
+  }
+
+  ' Business rules as include
+  usecase "Validate Doctor Working Hours" as UC_ValidateHours
+  usecase "Prevent Appointment Conflicts" as UC_Conflict
+  usecase "Doctor Access Restriction" as UC_DoctorRestriction
+  usecase "Appointment Completed requires Medical Record" as UC_CompletedRule
+}
+
+' Auth
+Admin --> UC_Login
+Staff --> UC_Login
+Doctor --> UC_Login
+
+Admin --> UC_ChangePwd
+Staff --> UC_ChangePwd
+Doctor --> UC_ChangePwd
+
+Admin --> UC_Profile
+Staff --> UC_Profile
+Doctor --> UC_Profile
+
+' Users/Roles (Admin)
+Admin --> UC_Users
+Admin --> UC_UserStatus
+Admin --> UC_Roles
+
+' Setup (Admin/Staff)
+Admin --> UC_Specialties
+Admin --> UC_Services
+Staff --> UC_Specialties
+Staff --> UC_Services
+
+' Doctors
+Admin --> UC_Doctors
+Staff --> UC_Doctors
+Admin --> UC_DoctorSchedule
+Staff --> UC_DoctorSchedule
+Admin --> UC_DoctorDayOffs
+Staff --> UC_DoctorDayOffs
+
+' Patients
+Admin --> UC_Patients
+Staff --> UC_Patients
+Doctor --> UC_PatientFile
+Admin --> UC_PatientStatus
+Staff --> UC_PatientStatus
+
+' Appointments
+Admin --> UC_AppList
+Staff --> UC_AppList
+Doctor --> UC_AppList
+
+Admin --> UC_AppByPatient
+Staff --> UC_AppByPatient
+Doctor --> UC_AppByPatient
+
+Admin --> UC_AppCreate
+Staff --> UC_AppCreate
+Doctor --> UC_AppCreate
+
+Admin --> UC_AppEdit
+Staff --> UC_AppEdit
+Doctor --> UC_AppEdit
+
+Admin --> UC_AppCancel
+Staff --> UC_AppCancel
+Doctor --> UC_AppCancel
+
+Admin --> UC_AppQuick
+Staff --> UC_AppQuick
+Doctor --> UC_AppQuick
+
+Admin --> UC_DoctorDaySchedule
+Staff --> UC_DoctorDaySchedule
+Doctor --> UC_DoctorDaySchedule
+
+Admin --> UC_AppToday
+Staff --> UC_AppToday
+Doctor --> UC_AppToday
+
+' Medical Records
+Admin --> UC_MRCreate
+Staff --> UC_MRCreate
+Doctor --> UC_MRCreate
+
+Admin --> UC_MRView
+Staff --> UC_MRView
+Doctor --> UC_MRView
+
+Admin --> UC_MREdit
+Staff --> UC_MREdit
+Doctor --> UC_MREdit
+
+Admin --> UC_MRDelete
+Staff --> UC_MRDelete
+Doctor --> UC_MRDelete
+
+Admin --> UC_MRPrint
+Staff --> UC_MRPrint
+Doctor --> UC_MRPrint
+
+UC_MRCreate --> UC_Attach : <<include>>
+UC_MRCreate --> UC_Procedures : <<include>>
+
+' Rules included with appointment creation/editing
+UC_AppCreate --> UC_ValidateHours : <<include>>
+UC_AppCreate --> UC_Conflict : <<include>>
+
+UC_AppEdit --> UC_ValidateHours : <<include>>
+UC_AppEdit --> UC_Conflict : <<include>>
+
+' Doctor restrictions
+UC_AppList --> UC_DoctorRestriction : <<include>>
+UC_MRView --> UC_DoctorRestriction : <<include>>
+
+' Completed rule
+UC_AppQuick --> UC_CompletedRule : <<include>>
+
+@enduml
