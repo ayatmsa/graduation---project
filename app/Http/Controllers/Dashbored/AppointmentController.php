@@ -112,6 +112,136 @@ class AppointmentController extends Controller
             ->with('i', ($request->input('page', 1) - 1) * 10);
     }
 
+    public function availableDoctors(Request $request)
+{
+    $request->validate([
+        'date'     => ['required', 'date'],
+        'time'     => ['nullable', 'date_format:H:i'],
+        'duration' => ['nullable', 'integer', 'min:10', 'max:480'],
+    ]);
+
+    $date     = Carbon::parse($request->date)->toDateString();
+    $weekday  = Carbon::parse($date)->dayOfWeek; // 0..6
+    $time     = $request->time;                  // optional
+    $duration = (int)($request->duration ?: 30);
+
+    $doctors = Doctor::query()
+        ->where('active', 1)
+
+        // عنده دوام في هذا اليوم
+        ->whereHas('workingHours', function ($q) use ($weekday) {
+            $q->where('weekday', $weekday)->where('active', 1);
+        })
+
+        // مش في إجازة في هذا اليوم
+        ->whereDoesntHave('dayOffs', function ($q) use ($date) {
+            $q->where('off_date', $date);
+        })
+
+        // لو الوقت موجود → لازم يكون داخل الدوام
+        ->when($time, function ($q) use ($date, $weekday, $time, $duration) {
+            $start = Carbon::parse($date . ' ' . $time . ':00');
+            $end   = (clone $start)->addMinutes($duration);
+
+            $q->whereHas('workingHours', function ($wh) use ($weekday, $start, $end) {
+                $wh->where('weekday', $weekday)
+                   ->where('active', 1)
+                   ->whereRaw('? >= start_time AND ? <= end_time', [
+                       $start->format('H:i:s'),
+                       $end->format('H:i:s'),
+                   ]);
+            });
+        })
+
+        ->orderBy('full_name')
+        ->get(['id', 'full_name']);
+
+    return response()->json([
+        'success' => true,
+        'doctors' => $doctors,
+    ]);
+}
+public function availableSlots(Request $request)
+{
+    $request->validate([
+        'doctor_id' => ['required','exists:doctors,id'],
+        'date'      => ['required','date'],
+        'duration'  => ['nullable','integer','min:10','max:480'],
+        'step'      => ['nullable','integer','min:5','max:60'], // دقة التقسيم
+    ]);
+
+    $doctorId = (int)$request->doctor_id;
+    $date     = Carbon::parse($request->date)->toDateString();
+    $weekday  = Carbon::parse($date)->dayOfWeek;
+    $duration = (int)($request->duration ?: 30);
+    $step     = (int)($request->step ?: 15); // كل 15 دقيقة
+
+    // ✅ لو الطبيب في إجازة → ولا Slot
+    $isDayOff = DoctorDayOff::where('doctor_id', $doctorId)
+        ->where('off_date', $date)
+        ->exists();
+
+    if ($isDayOff) {
+        return response()->json(['success'=>true, 'slots'=>[]]);
+    }
+
+    // ✅ وقت الدوام
+    $wh = DoctorWorkingHour::where('doctor_id', $doctorId)
+        ->where('weekday', $weekday)
+        ->where('active', 1)
+        ->first();
+
+    if (!$wh) {
+        return response()->json(['success'=>true, 'slots'=>[]]);
+    }
+
+    $workStart = Carbon::parse($date.' '.$wh->start_time);
+    $workEnd   = Carbon::parse($date.' '.$wh->end_time);
+
+    // ✅ المواعيد الموجودة (محجوز + مكتمل) في هذا اليوم
+    $existing = Appointment::where('doctor_id', $doctorId)
+        ->whereDate('scheduled_at', $date)
+        ->whereIn('status', ['scheduled','completed'])
+        ->get(['scheduled_at','duration_minutes'])
+        ->map(function ($a) {
+            $s = $a->scheduled_at instanceof Carbon ? $a->scheduled_at->copy() : Carbon::parse($a->scheduled_at);
+            $d = (int)($a->duration_minutes ?: 30);
+            $e = (clone $s)->addMinutes($d);
+            return [$s, $e];
+        })
+        ->values();
+
+    // ✅ توليد Slots
+    $slots = [];
+    $cursor = $workStart->copy();
+
+    while ($cursor->copy()->addMinutes($duration)->lte($workEnd)) {
+        $slotStart = $cursor->copy();
+        $slotEnd   = $cursor->copy()->addMinutes($duration);
+
+        // تداخل؟
+        $conflict = $existing->contains(function ($range) use ($slotStart, $slotEnd) {
+            [$es, $ee] = $range;
+            return $es < $slotEnd && $ee > $slotStart; // overlap
+        });
+
+        if (!$conflict) {
+            $slots[] = [
+                'start_time' => $slotStart->format('H:i'),
+                'end_time'   => $slotEnd->format('H:i'),
+                'label'      => $slotStart->format('H:i').' - '.$slotEnd->format('H:i'),
+            ];
+        }
+
+        $cursor->addMinutes($step);
+    }
+
+    return response()->json([
+        'success' => true,
+        'slots'   => $slots,
+    ]);
+}
+
     public function manageByPatient(Request $request)
     {
         $query        = $request->input('q');
@@ -194,72 +324,73 @@ class AppointmentController extends Controller
 
     /* =================== CRUD =================== */
 
-    public function storeForPatient(Request $request, $patientId)
-    {
-        $patient = Patient::findOrFail($patientId);
+ public function storeForPatient(Request $request, $patientId)
+{
+    $patient = Patient::findOrFail($patientId);
 
-        $this->validate($request, [
-            'doctor_id'        => ['required','exists:doctors,id'],
-            'service_id'       => ['nullable','exists:services,id'],
-            'date'             => ['required','date'],
-            'time'             => ['required','date_format:H:i'],
-            'duration_minutes' => ['nullable','integer','min:10','max:480'],
-            'notes'            => ['nullable','string'],
-        ], [
-            'doctor_id.required' => 'الرجاء اختيار الطبيب',
-            'date.required'      => 'الرجاء اختيار تاريخ الموعد',
-            'time.required'      => 'الرجاء اختيار وقت الموعد',
-        ]);
+    $this->validate($request, [
+        'doctor_id'        => ['required','exists:doctors,id'],
+        'service_id'       => ['nullable','exists:services,id'],
+        'date'             => ['required','date'],
+        'slot_start'       => ['required','date_format:H:i'],  // ✅ بدل time
+        'duration_minutes' => ['nullable','integer','min:10','max:480'],
+        'notes'            => ['nullable','string'],
+    ]);
 
-        try {
-            $appointment = DB::transaction(function () use ($request, $patient) {
-                $scheduled_at = $request->date.' '.$request->time.':00';
-                $duration     = $request->duration_minutes ?: 30;
+    try {
+        $appointment = DB::transaction(function () use ($request, $patient) {
 
-                if (Carbon::parse($scheduled_at)->lt(now())) {
-                    throw new \Exception('لا يمكن الحجز لوقت ماضي.');
-                }
+            $scheduled_at = $request->date.' '.$request->slot_start.':00'; // ✅
+            $duration     = (int)($request->duration_minutes ?: 30);
 
-                $this->ensureWithinDoctorSchedule((int)$request->doctor_id, $scheduled_at, (int)$duration);
+            if (Carbon::parse($scheduled_at)->lt(now())) {
+                throw new \Exception('لا يمكن الحجز لوقت ماضي.');
+            }
 
-                $date  = Carbon::parse($scheduled_at)->toDateString();
-                $start = Carbon::parse($scheduled_at)->format('H:i');
-                $end   = Carbon::parse($scheduled_at)->copy()->addMinutes($duration)->format('H:i');
+            // داخل الدوام ومش إجازة
+            $this->ensureWithinDoctorSchedule((int)$request->doctor_id, $scheduled_at, $duration);
 
-                $overlap = Appointment::where('doctor_id', (int)$request->doctor_id)
-                    ->whereDate('scheduled_at', $date)
-                    ->whereIn('status', ['scheduled','completed'])
-                    ->whereRaw('(scheduled_at < ?) AND (DATE_ADD(scheduled_at, INTERVAL duration_minutes MINUTE) > ?)',
-                        ["{$date} {$end}:00", "{$date} {$start}:00"])
-                    ->exists();
+            // منع التداخل
+            $newStart = Carbon::parse($scheduled_at);
+            $newEnd   = (clone $newStart)->addMinutes($duration);
 
-                if ($overlap) throw new \Exception('لا يمكن حجز هذا الموعد، يوجد تداخل مع مواعيد أخرى لنفس الطبيب.');
+            $conflict = Appointment::where('doctor_id', (int)$request->doctor_id)
+                ->whereDate('scheduled_at', $newStart->toDateString())
+                ->whereIn('status', ['scheduled','completed'])
+                ->get()
+                ->contains(function ($a) use ($newStart, $newEnd) {
+                    $existStart = $a->scheduled_at instanceof Carbon ? $a->scheduled_at->copy() : Carbon::parse($a->scheduled_at);
+                    $existEnd   = (clone $existStart)->addMinutes((int)($a->duration_minutes ?: 30));
+                    return $existStart < $newEnd && $existEnd > $newStart;
+                });
 
-                return Appointment::create([
-                    'doctor_id'        => $request->doctor_id,
-                    'patient_id'       => $patient->id,
-                    'service_id'       => $request->service_id,
-                    'scheduled_at'     => $scheduled_at,
-                    'duration_minutes' => $duration,
-                    'status'           => 'scheduled',
-                    'notes'            => $request->notes,
-                    'created_by'       => Auth::id(),
-                ]);
-            });
+            if ($conflict) {
+                throw new \Exception('لا يمكن حجز هذا الموعد، يوجد تداخل مع مواعيد أخرى لنفس الطبيب.');
+            }
 
-            // 🔔 إشعار + جدولة تذكير
-            event(new AppointmentBooked($appointment));
+            return Appointment::create([
+                'doctor_id'        => $request->doctor_id,
+                'patient_id'       => $patient->id,
+                'service_id'       => $request->service_id,
+                'scheduled_at'     => $scheduled_at,
+                'duration_minutes' => $duration,
+                'status'           => 'scheduled',
+                'notes'            => $request->notes,
+                'created_by'       => Auth::id(),
+            ]);
+        });
 
-            Alert::success('تم حجز الموعد للمريض بنجاح');
-            ActivityLogger::activity($patient->id.': إضافة موعد جديد للمريض');
-            return redirect()->route('appointments.manageByPatient', ['q'=>$patient->phone ?? $patient->full_name]);
+        // event(new AppointmentBooked($appointment)); // لو عندك
 
-        } catch (\Exception $e) {
-            Alert::warning($e->getMessage());
-            ActivityLogger::activity($patient->id.': فشل إضافة موعد جديد للمريض');
-            return back()->withInput();
-        }
+        Alert::success('تم حجز الموعد للمريض بنجاح');
+        return redirect()->route('appointments.manageByPatient', ['q'=>$patient->phone ?? $patient->full_name]);
+
+    } catch (\Exception $e) {
+        Alert::warning($e->getMessage());
+        return back()->withInput();
     }
+}
+
 
     public function cancel(Request $request, $id)
     {

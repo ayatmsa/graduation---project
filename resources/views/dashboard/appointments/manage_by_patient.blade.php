@@ -19,6 +19,7 @@
     <a class="btn btn-primary" href="{{ route('appointments.index') }}">
       <i class="fa fa-list"></i> قائمة المواعيد
     </a>
+
     @if(isset($patient) && $patient)
       @can('medical-record-list')
         <a class="btn btn-outline-primary" style="margin-inline-start:6px"
@@ -27,6 +28,7 @@
     @endif
   </div>
 </div>
+
 <br><br>
 
 {{-- البحث --}}
@@ -115,22 +117,6 @@
             @csrf
 
             <div class="row">
-              {{-- الطبيب --}}
-              <div class="col-md-4">
-                <div class="form-group">
-                  <label>الطبيب <span class="text-danger">*</span></label>
-                  <select name="doctor_id" class="form-control">
-                    <option value="">-- اختر الطبيب --</option>
-                    @foreach($doctors as $doc)
-                      <option value="{{ $doc->id }}" {{ old('doctor_id')==$doc->id?'selected':'' }}>
-                        {{ $doc->full_name }}
-                      </option>
-                    @endforeach
-                  </select>
-                  @error('doctor_id')<span class="text-danger">{{ $message }}</span>@enderror
-                </div>
-              </div>
-
               {{-- ✅ الخدمة (مع data-duration) --}}
               <div class="col-md-4">
                 <div class="form-group">
@@ -152,27 +138,16 @@
               </div>
 
               {{-- التاريخ --}}
-              <div class="col-md-2">
+              <div class="col-md-4">
                 <div class="form-group">
                   <label>تاريخ الموعد <span class="text-danger">*</span></label>
-                  <input type="date" name="date" class="form-control" value="{{ old('date') }}">
+                  <input type="date" name="date" id="dateInput" class="form-control" value="{{ old('date') }}">
                   @error('date')<span class="text-danger">{{ $message }}</span>@enderror
                 </div>
               </div>
 
-              {{-- الوقت --}}
-              <div class="col-md-2">
-                <div class="form-group">
-                  <label>وقت الموعد <span class="text-danger">*</span></label>
-                  <input type="time" name="time" class="form-control" value="{{ old('time') }}">
-                  @error('time')<span class="text-danger">{{ $message }}</span>@enderror
-                </div>
-              </div>
-            </div>
-
-            <div class="row">
-              {{-- ✅ المدة (id) --}}
-              <div class="col-md-3">
+              {{-- ✅ المدة --}}
+              <div class="col-md-4">
                 <div class="form-group">
                   <label>المدة (دقيقة)</label>
                   <input type="number"
@@ -182,6 +157,32 @@
                          value="{{ old('duration_minutes',30) }}"
                          min="10" max="480">
                   @error('duration_minutes')<span class="text-danger">{{ $message }}</span>@enderror
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              {{-- ✅ الطبيب (يتعبّى حسب التاريخ) --}}
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label>الطبيب <span class="text-danger">*</span></label>
+                  <select name="doctor_id" class="form-control" id="doctorSelect">
+                    <option value="">-- اختر الطبيب --</option>
+                  </select>
+                  <small class="text-muted">اختر التاريخ أولاً ليتم عرض الدكاترة المتاحين.</small>
+                  @error('doctor_id')<span class="text-danger">{{ $message }}</span>@enderror
+                </div>
+              </div>
+
+              {{-- ✅ الوقت (Slots) --}}
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label>الوقت المتاح <span class="text-danger">*</span></label>
+                  <select name="slot_start" class="form-control" id="slotSelect">
+                    <option value="">-- اختر الوقت المتاح --</option>
+                  </select>
+                  <small class="text-muted">الأوقات تُعرض حسب دوام الطبيب والمواعيد الموجودة.</small>
+                  @error('slot_start')<span class="text-danger">{{ $message }}</span>@enderror
                 </div>
               </div>
             </div>
@@ -209,7 +210,7 @@
               </div>
             </div>
 
-            <button type="submit" class="btn btn-success">
+            <button type="submit" class="btn btn-success" id="submitBtn">
               <i class="fa fa-check-circle"></i> إضافة الموعد
             </button>
           </form>
@@ -298,9 +299,7 @@
 
                           @can('medical-record-list')
                             <a href="{{ route('patients.dentalChart', encrypt($patient->id)) }}"
-                               class="btn btn-outline-primary btn-sm action-btn">
-                              🦷 مخطط
-                            </a>
+                               class="btn btn-outline-primary btn-sm action-btn">🦷 مخطط</a>
                           @endcan
                         </div>
                       </td>
@@ -319,84 +318,190 @@
 <script>
 document.addEventListener('DOMContentLoaded',function(){
 
-  /* ✅ AUTO DURATION FROM SERVICE */
+  const addForm        = document.getElementById('appointmentAddForm');
   const serviceSelect  = document.getElementById('serviceSelect');
   const durationInput  = document.getElementById('durationInput');
+  const doctorSelect   = document.getElementById('doctorSelect');
+  const dateInput      = document.getElementById('dateInput');
+  const slotSelect     = document.getElementById('slotSelect');
+  const submitBtn      = document.getElementById('submitBtn');
 
+  const doctorScheduleUrl    = "{{ route('appointments.doctorSchedule') }}";
+  const availableDoctorsUrl  = "{{ route('appointments.availableDoctors') }}";
+  const availableSlotsUrl    = "{{ route('appointments.availableSlots') }}";
+
+  const scheduleBox   = document.getElementById('doctor-day-schedule-box');
+  const scheduleBody  = document.getElementById('doctor-day-schedule-body');
+  const scheduleEmpty = document.getElementById('doctor-day-schedule-empty');
+
+  function setSubmitDisabled(disabled){
+    if(!submitBtn) return;
+    submitBtn.disabled = !!disabled;
+  }
+
+  /* ✅ AUTO DURATION FROM SERVICE */
   function applyServiceDuration(){
     if(!serviceSelect || !durationInput) return;
     const opt = serviceSelect.options[serviceSelect.selectedIndex];
     const dur = opt ? parseInt(opt.getAttribute('data-duration') || '0', 10) : 0;
 
-    // لو المستخدم ما لمس المدة يدوي، عبّيها من الخدمة
     if (!durationInput.dataset.touched) {
       if(dur > 0) durationInput.value = dur;
     }
   }
 
   if(durationInput){
-    durationInput.addEventListener('input', () => durationInput.dataset.touched = '1');
+    durationInput.addEventListener('input', () => {
+      durationInput.dataset.touched = '1';
+    });
   }
 
   if(serviceSelect){
     serviceSelect.addEventListener('change', () => {
       if(durationInput) durationInput.dataset.touched = '';
       applyServiceDuration();
+      loadAvailableDoctors();
     });
-
-    // لو فيه old(service_id) مختارة، طبّق مباشرة
     applyServiceDuration();
   }
 
-  /* -------------------- كودك القديم -------------------- */
-  const addForm = document.getElementById('appointmentAddForm');
-  const doctorSel = addForm ? addForm.querySelector('select[name="doctor_id"]') : null;
-  const dateInput = addForm ? addForm.querySelector('input[name="date"]') : null;
-  const timeInput = addForm ? addForm.querySelector('input[name="time"]') : null;
-  const durationInputOld = addForm ? addForm.querySelector('input[name="duration_minutes"]') : null;
-
-  const scheduleBox  = document.getElementById('doctor-day-schedule-box');
-  const scheduleBody = document.getElementById('doctor-day-schedule-body');
-  const scheduleEmpty= document.getElementById('doctor-day-schedule-empty');
-
-  const doctorScheduleUrl = "{{ route('appointments.doctorSchedule') }}";
-
-  function timeToMinutes(t){
-    if(!t) return null;
-    const p=t.split(':'); return parseInt(p[0],10)*60 + parseInt(p[1],10);
+  function resetDoctorsAndSlots(){
+    if(doctorSelect) doctorSelect.innerHTML = `<option value="">-- اختر الطبيب --</option>`;
+    if(slotSelect)   slotSelect.innerHTML   = `<option value="">-- اختر الوقت المتاح --</option>`;
+    scheduleBox.style.display='none';
+    scheduleEmpty.style.display='block';
+    scheduleEmpty.textContent='اختر الطبيب والتاريخ لعرض مواعيده.';
+    setSubmitDisabled(false);
   }
 
+  /* ✅ Load Doctors by date (and duration) */
+  async function loadAvailableDoctors(){
+    resetDoctorsAndSlots();
+
+    const dateVal   = dateInput?.value;
+    const duration  = parseInt(durationInput?.value || '30', 10);
+
+    if(!dateVal) return;
+
+    setSubmitDisabled(true);
+
+    try{
+      const url  = `${availableDoctorsUrl}?date=${encodeURIComponent(dateVal)}&duration=${encodeURIComponent(duration)}`;
+      const resp = await fetch(url, {cache:'no-store'});
+      const data = await resp.json();
+
+      if(data.success && data.doctors && data.doctors.length){
+        data.doctors.forEach(d=>{
+          const opt = document.createElement('option');
+          opt.value = d.id;
+          opt.textContent = d.full_name;
+          doctorSelect.appendChild(opt);
+        });
+      }else{
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'لا يوجد أطباء متاحين في هذا التاريخ';
+        doctorSelect.appendChild(opt);
+      }
+    }catch(e){
+      console.error(e);
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'تعذّر تحميل الدكاترة';
+      doctorSelect.appendChild(opt);
+    }finally{
+      setSubmitDisabled(false);
+    }
+  }
+
+  /* ✅ Load Slots by doctor + date + duration */
+  async function loadAvailableSlots(){
+    if(slotSelect) slotSelect.innerHTML = `<option value="">-- اختر الوقت المتاح --</option>`;
+
+    const doctorId = doctorSelect?.value;
+    const dateVal  = dateInput?.value;
+    const duration = parseInt(durationInput?.value || '30', 10);
+
+    scheduleBox.style.display='none';
+    scheduleEmpty.style.display='block';
+    scheduleEmpty.textContent='اختر الطبيب والتاريخ لعرض مواعيده.';
+
+    if(!doctorId || !dateVal) return;
+
+    setSubmitDisabled(true);
+
+    try{
+      const url  = `${availableSlotsUrl}?doctor_id=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(dateVal)}&duration=${encodeURIComponent(duration)}&step=15`;
+      const resp = await fetch(url, {cache:'no-store'});
+      const data = await resp.json();
+
+      if(data.success && data.slots && data.slots.length){
+        data.slots.forEach(s=>{
+          const opt = document.createElement('option');
+          opt.value = s.start_time;      // will post as slot_start
+          opt.textContent = s.label;     // "10:00 - 10:30"
+          slotSelect.appendChild(opt);
+        });
+      }else{
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'لا توجد أوقات متاحة';
+        slotSelect.appendChild(opt);
+      }
+
+      // update doctor day schedule table
+      await loadDoctorDaySchedule();
+
+    }catch(e){
+      console.error(e);
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'تعذّر تحميل الأوقات';
+      slotSelect.appendChild(opt);
+    }finally{
+      setSubmitDisabled(false);
+    }
+  }
+
+  /* Load Doctor Day Schedule table */
   async function loadDoctorDaySchedule(){
-    if(!doctorSel || !dateInput) return;
-    const doctorId = doctorSel.value, dateVal = dateInput.value;
+    const doctorId = doctorSelect?.value;
+    const dateVal  = dateInput?.value;
+
     if(!doctorId || !dateVal){
       scheduleBox.style.display='none';
       scheduleEmpty.style.display='block';
       scheduleEmpty.textContent='اختر الطبيب والتاريخ لعرض مواعيده.';
       return;
     }
+
     try{
-      const resp = await fetch(doctorScheduleUrl+'?doctor_id='+doctorId+'&date='+dateVal, {cache:'no-store'});
+      const resp = await fetch(doctorScheduleUrl+`?doctor_id=${doctorId}&date=${dateVal}`, {cache:'no-store'});
       const data = await resp.json();
       scheduleBody.innerHTML='';
-      if(!data.success || !data.appointments.length){
+
+      if(!data.success || !data.appointments || !data.appointments.length){
         scheduleBox.style.display='none';
         scheduleEmpty.style.display='block';
         scheduleEmpty.textContent='لا توجد مواعيد لهذا اليوم.';
         return;
       }
+
       data.appointments.forEach((a,idx)=>{
         let statusText=a.status;
         if(a.status==='scheduled')statusText='محجوز';
         else if(a.status==='completed')statusText='مكتمل';
         else if(a.status==='no_show')statusText='لم يحضر';
         else if(a.status==='cancelled')statusText='ملغى';
+
         const tr=document.createElement('tr');
         tr.innerHTML=`<td>${idx+1}</td><td>${a.patient}</td><td>${a.start_time}</td><td>${a.end_time}</td><td>${statusText}</td>`;
         scheduleBody.appendChild(tr);
       });
+
       scheduleEmpty.style.display='none';
       scheduleBox.style.display='block';
+
     }catch(e){
       console.error(e);
       scheduleBox.style.display='none';
@@ -405,46 +510,33 @@ document.addEventListener('DOMContentLoaded',function(){
     }
   }
 
-  async function hasConflict(){
-    if(!doctorSel || !dateInput || !timeInput) return false;
-    const doctorId=doctorSel.value, dateVal=dateInput.value, timeVal=timeInput.value;
-    const duration=(durationInputOld && durationInputOld.value)?parseInt(durationInputOld.value,10):30;
-    if(!doctorId || !dateVal || !timeVal) return false;
-    try{
-      const resp=await fetch(doctorScheduleUrl+'?doctor_id='+doctorId+'&date='+dateVal, {cache:'no-store'});
-      const data=await resp.json();
-      if(!data.success) return false;
-      const newStart=timeToMinutes(timeVal), newEnd=newStart+duration;
-      for(const a of data.appointments){
-        const es=timeToMinutes(a.start_time), ee=timeToMinutes(a.end_time);
-        if(es<newEnd && ee>newStart) return true;
-      }
-      return false;
-    }catch(e){ console.error(e); return false; }
-  }
+  // events
+  if(dateInput) dateInput.addEventListener('change', loadAvailableDoctors);
+  if(durationInput) durationInput.addEventListener('input', loadAvailableDoctors);
+  if(doctorSelect) doctorSelect.addEventListener('change', loadAvailableSlots);
 
-  if(doctorSel && dateInput){
-    doctorSel.addEventListener('change', loadDoctorDaySchedule);
-    dateInput.addEventListener('change', loadDoctorDaySchedule);
-  }
-
+  // Optional: confirm submit (SweetAlert)
   if(addForm){
-    addForm.addEventListener('submit', async function(e){
-      e.preventDefault();
-      const conflict = await hasConflict();
-      if(conflict){
+    addForm.addEventListener('submit', function(e){
+      const doctorId = doctorSelect?.value;
+      const dateVal  = dateInput?.value;
+      const slotVal  = slotSelect?.value;
+
+      if(!doctorId || !dateVal || !slotVal){
+        e.preventDefault();
         if(window.Swal){
           Swal.fire({
-            title:'لا يمكن الحجز',
-            text:'يوجد موعد متداخل لنفس الطبيب.',
-            icon:'error',
-            confirmButtonText:'حسناً',
-            confirmButtonColor:'#d33'
+            title:'البيانات ناقصة',
+            text:'الرجاء اختيار التاريخ والطبيب والوقت المتاح.',
+            icon:'warning',
+            confirmButtonText:'حسناً'
           });
         }
         return;
       }
+
       if(window.Swal){
+        e.preventDefault();
         Swal.fire({
           title:'تأكيد الحجز',
           text:'هل تريد إضافة الموعد؟',
@@ -455,13 +547,11 @@ document.addEventListener('DOMContentLoaded',function(){
           confirmButtonColor:'#28a745',
           cancelButtonColor:'#6c757d'
         }).then(r=>{ if(r.isConfirmed) addForm.submit(); });
-      }else{
-        addForm.submit();
       }
     });
   }
 
-  // إلغاء
+  // cancel + delete (your old code)
   document.querySelectorAll('.cancel-btn').forEach(btn=>{
     btn.addEventListener('click',e=>{
       e.preventDefault();
@@ -484,7 +574,6 @@ document.addEventListener('DOMContentLoaded',function(){
     });
   });
 
-  // حذف
   document.querySelectorAll('.delete-btn').forEach(btn=>{
     btn.addEventListener('click',e=>{
       e.preventDefault();

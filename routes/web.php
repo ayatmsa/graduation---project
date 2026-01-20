@@ -171,10 +171,23 @@ Route::get('/api/appointments/calendar', [AppointmentController::class, 'calenda
     ->name('appointments.calendar.api');
 
 // باقي مسارات المواعيد…
-Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatient'])->name('appointments.manageByPatient');
-Route::post('/appointments/manage/{patientId}', 
-    [AppointmentController::class, 'storeForPatient']
-)->name('appointments.storeForPatient');
+    Route::get('/appointments/manage', [AppointmentController::class, 'manageByPatient'])
+        ->name('appointments.manageByPatient');
+
+    Route::post('/appointments/manage/{patientId}', [AppointmentController::class, 'storeForPatient'])
+        ->name('appointments.storeForPatient');
+
+    // ✅ جديد: الدكاترة المتاحين
+    Route::get('/appointments/available-doctors', [AppointmentController::class, 'availableDoctors'])
+        ->name('appointments.availableDoctors');
+
+    // ✅ جديد: الأوقات المتاحة لطبيب في يوم
+    Route::get('/appointments/available-slots', [AppointmentController::class, 'availableSlots'])
+        ->name('appointments.availableSlots');
+
+    // عندك موجود
+    Route::get('/appointments/doctor-schedule', [AppointmentController::class, 'doctorDaySchedule'])
+        ->name('appointments.doctorSchedule');
 
 
 
