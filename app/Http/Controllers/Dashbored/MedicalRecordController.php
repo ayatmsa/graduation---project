@@ -96,7 +96,7 @@ public function index(Request $request)
     /**
      * فورم إضافة سجل طبي جديد
      */
-    public function create(Request $request)
+   public function create(Request $request)
     {
         $patient     = null;
         $appointment = null;
@@ -110,8 +110,17 @@ public function index(Request $request)
             $patient     = $patient ?: $appointment->patient;
         }
 
-        $services = Service::where('active',1)->orderBy('name')->get();
+        $services = Service::where('active', 1)->orderBy('name')->get();
         $doctors  = Doctor::orderBy('full_name')->get();
+
+        // ✅ JSON جاهز للـ View (يحل مشكلة Unclosed '[')
+        $servicesJson = $services->map(function ($s) {
+            return [
+                'id'    => $s->id,
+                'name'  => $s->name,
+                'price' => (float)($s->default_price  ?? 0),
+            ];
+        })->values()->toArray();
 
         ActivityLogger::activity('عرض صفحة إضافة سجل طبي جديد');
 
@@ -119,13 +128,11 @@ public function index(Request $request)
             'patient',
             'appointment',
             'services',
+            'servicesJson',
             'doctors'
         ));
     }
 
-    /**
-     * حفظ سجل طبي جديد
-     */
     public function store(Request $request)
     {
         $messages = [
@@ -152,39 +159,39 @@ public function index(Request $request)
             'next_visit_date' => ['nullable','date'],
 
             'procedures'                         => ['nullable','array'],
-            'procedures.*.tooth_number'         => ['required_with:procedures.*','string','max:10'],
-            'procedures.*.tooth_surface'        => ['nullable','string','max:20'],
-            'procedures.*.service_id'           => ['nullable','exists:services,id'],
-            'procedures.*.status'               => ['nullable','in:planned,in_progress,done,cancelled'],
-            'procedures.*.amount'               => ['nullable','numeric','min:0'],
-            'procedures.*.discount'             => ['nullable','numeric','min:0'],
-            'procedures.*.total'                => ['nullable','numeric','min:0'],
+            'procedures.*.tooth_number'          => ['required_with:procedures.*','string','max:10'],
+            'procedures.*.tooth_surface'         => ['nullable','string','max:20'],
+            'procedures.*.service_id'            => ['nullable','exists:services,id'],
+            'procedures.*.status'                => ['nullable','in:planned,in_progress,done,cancelled'],
+            'procedures.*.amount'                => ['nullable','numeric','min:0'],
+            'procedures.*.discount'              => ['nullable','numeric','min:0'],
+            'procedures.*.total'                 => ['nullable','numeric','min:0'],
+            'procedures.*.notes'                 => ['nullable','string'],
 
-            'attachments'                       => ['nullable','array'],
-            'attachments.*.file'                => ['nullable','file','mimes:jpg,jpeg,png,pdf,doc,docx','max:5120'],
-            'attachments.*.type'                => ['nullable','in:xray,photo,report,lab,other'],
-            'attachments.*.notes'               => ['nullable','string'],
+            'attachments'                        => ['nullable','array'],
+            'attachments.*.file'                 => ['nullable','file','mimes:jpg,jpeg,png,pdf,doc,docx','max:5120'],
+            'attachments.*.type'                 => ['nullable','in:xray,photo,report,lab,other'],
+            'attachments.*.notes'                => ['nullable','string'],
         ], $messages);
 
         try {
             DB::transaction(function () use ($request) {
 
                 $user      = Auth::user();
-                $patientId = $request->patient_id;
+                $patientId = (int)$request->patient_id;
 
-                // نبدأ بـ doctor_id من الفورم
-                $doctorId = $request->doctor_id;
+                // ✅ doctor_id priority
+                $doctorId = (int)$request->doctor_id;
 
-                // لو المستخدم دكتور → نغلب دكتوره
                 if ($user->hasRole('doctor') && $user->doctor) {
-                    $doctorId = $user->doctor->id;
+                    $doctorId = (int)$user->doctor->id;
                 }
 
-                // لو جا من موعد وعنده دكتور → نغلب دكتور الموعد
+                $appointment = null;
                 if ($request->filled('appointment_id')) {
-                    $appointment = Appointment::find($request->appointment_id);
+                    $appointment = Appointment::with('doctor')->find($request->appointment_id);
                     if ($appointment && $appointment->doctor_id) {
-                        $doctorId = $appointment->doctor_id;
+                        $doctorId = (int)$appointment->doctor_id;
                     }
                 }
 
@@ -204,44 +211,62 @@ public function index(Request $request)
                     'next_visit_date' => $request->next_visit_date,
                     'created_by'      => $user->id,
                 ]);
-                // لو السجل الطبي مربوط بموعد → نخلي حالة الموعد "مكتمل"
-                if ($record->appointment_id) {
-                    $appointment = Appointment::find($record->appointment_id);
 
-                    
+                // ✅ appointment completed (if not cancelled)
+                if ($record->appointment_id) {
+                    $appointment = $appointment ?: Appointment::find($record->appointment_id);
                     if ($appointment && $appointment->status !== 'cancelled') {
                         $appointment->status = 'completed';
                         $appointment->save();
                     }
                 }
 
-                // إجراءات الأسنان
+                // ✅ preload service prices (server-side)
+                $serviceIds = collect($request->procedures ?: [])
+                    ->pluck('service_id')->filter()->unique()->values();
+
+                $servicePrices = Service::whereIn('id', $serviceIds)->pluck('default_price', 'id');
+
+                // ✅ Dental procedures
                 if (is_array($request->procedures)) {
                     foreach ($request->procedures as $proc) {
-                        if (empty($proc['tooth_number'])) {
-                            continue;
-                        }
+                        $tooth = trim((string)($proc['tooth_number'] ?? ''));
+                        if ($tooth === '') continue;
+
+                        $serviceId = !empty($proc['service_id']) ? (int)$proc['service_id'] : null;
+                        $dbPrice   = $serviceId ? (float)($servicePrices[$serviceId] ?? 0) : 0.0;
+
+                        $amount = (isset($proc['amount']) && $proc['amount'] !== '' && $proc['amount'] !== null)
+                            ? (float)$proc['amount']
+                            : $dbPrice;
+
+                        $discount = (isset($proc['discount']) && $proc['discount'] !== '' && $proc['discount'] !== null)
+                            ? (float)$proc['discount']
+                            : 0.0;
+
+                        // tax is UI-only => server total = amount - discount
+                        $total = (isset($proc['total']) && $proc['total'] !== '' && $proc['total'] !== null)
+                            ? (float)$proc['total']
+                            : max(0, ($amount - $discount));
 
                         DentalProcedure::create([
                             'medical_record_id' => $record->id,
-                            'tooth_number'      => $proc['tooth_number'],
+                            'tooth_number'      => $tooth,
                             'tooth_surface'     => $proc['tooth_surface'] ?? null,
-                            'service_id'        => $proc['service_id'] ?? null,
+                            'service_id'        => $serviceId,
                             'status'            => $proc['status'] ?? 'done',
-                            'amount'            => $proc['amount'] ?? null,
-                            'discount'          => $proc['discount'] ?? 0,
-                            'total'             => $proc['total'] ?? null,
+                            'amount'            => $amount,
+                            'discount'          => $discount,
+                            'total'             => $total,
                             'notes'             => $proc['notes'] ?? null,
                         ]);
                     }
                 }
 
-                // المرفقات
-                if ($request->has('attachments')) {
+                // ✅ attachments
+                if (is_array($request->attachments)) {
                     foreach ($request->attachments as $att) {
-                        if (!isset($att['file']) || !$att['file']) {
-                            continue;
-                        }
+                        if (!isset($att['file']) || !$att['file']) continue;
 
                         $file = $att['file'];
                         $path = $file->store('patient_attachments', 'public');
@@ -265,7 +290,6 @@ public function index(Request $request)
             });
 
             Alert::success('تم حفظ السجل الطبي بنجاح');
-
             return redirect()->route('patients.show', encrypt($request->patient_id));
 
         } catch (\Exception $e) {
@@ -274,6 +298,7 @@ public function index(Request $request)
             return back()->withInput();
         }
     }
+
 
     /**
      * عرض سجل طبي
