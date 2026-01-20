@@ -90,7 +90,7 @@
                     <br>
 
                     <div class="form-group">
-                        <label>السوابق المرضية</label>
+                        <label>امراض مزمنه</label>
                         <textarea name="medical_history"
                                   class="form-control"
                                   rows="3"

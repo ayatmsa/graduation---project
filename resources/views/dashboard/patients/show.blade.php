@@ -118,7 +118,7 @@
 
                 <div class="col-md-12"><hr></div>
 
-                <div class="col-md-12"><div class="field-row"><div class="field-name">السوابق المرضية:</div><div>{{ $patient->medical_history ?: 'لا توجد بيانات.' }}</div></div></div>
+                <div class="col-md-12"><div class="field-row"><div class="field-name">امراض مزمنه:</div><div>{{ $patient->medical_history ?: 'لا توجد بيانات.' }}</div></div></div>
                 <div class="col-md-12"><div class="field-row"><div class="field-name">الأدوية الحالية:</div><div>{{ $patient->current_medications ?: 'لا توجد بيانات.' }}</div></div></div>
                 <div class="col-md-12"><div class="field-row"><div class="field-name">الحساسية:</div><div>{{ $patient->allergies ?: 'لا توجد بيانات.' }}</div></div></div>
                 <div class="col-md-12"><div class="field-row"><div class="field-name">ملاحظات عامة:</div><div>{{ $patient->general_notes ?: 'لا توجد ملاحظات إضافية.' }}</div></div></div>

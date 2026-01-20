@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('email', 120)->nullable();
 
             // معلومات طبية أساسية
-            $table->text('medical_history')->nullable();     // السوابق المرضية
+            $table->text('medical_history')->nullable();     // امراض مزمنه
             $table->text('current_medications')->nullable(); // الأدوية الحالية
             $table->text('allergies')->nullable();           // الحساسية من الأدوية
             $table->text('general_notes')->nullable();       // ملاحظات عامة
