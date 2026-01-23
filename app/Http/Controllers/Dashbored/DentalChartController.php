@@ -25,24 +25,41 @@ class DentalChartController extends Controller
     }
 
     /** صفحة المخطط */
-    public function index($id, Request $request)
-    {
-        $patient  = Patient::findOrFail(decrypt($id));
-        $services = Service::where('active', 1)->orderBy('name')->get();
-        $doctors  = \App\Models\Doctor::where('active', 1)->orderBy('full_name')->get(['id','full_name']);
-        $isDoctor = auth()->user()->doctor?->id ? true : false;
+   public function index($id, Request $request)
+{
+    $patient  = Patient::findOrFail(decrypt($id));
 
-        // ✅ visits dropdown
-        $visits = Visit::where('patient_id', $patient->id)
-            ->latest()
-            ->get(['id','patient_id','created_at']);
+    // للقائمة (Blade foreach)
+    $services = Service::where('active', 1)
+        ->orderBy('name')
+        ->get();
 
-        $visitId = $request->integer('visit_id') ?: null;
+    // ✅ JSON للـ Alpine (سعر الخدمة)
+    $servicesJson = $services->map(function ($s) {
+        return [
+            'id'    => $s->id,
+            'name'  => $s->name,
+            'price' => (string) ($s->default_price ?? '0.00'),
+        ];
+    })->values();
 
-        return view('dashboard.dental_chart.index', compact(
-            'patient','services','doctors','isDoctor','visits','visitId'
-        ));
-    }
+    $doctors  = \App\Models\Doctor::where('active', 1)
+        ->orderBy('full_name')
+        ->get(['id','full_name']);
+
+    $isDoctor = auth()->user()->doctor?->id ? true : false;
+
+    $visits = Visit::where('patient_id', $patient->id)
+        ->latest()
+        ->get(['id','patient_id','created_at']);
+
+    $visitId = $request->integer('visit_id') ?: null;
+
+    return view('dashboard.dental_chart.index', compact(
+        'patient','services','servicesJson','doctors','isDoctor','visits','visitId'
+    ));
+}
+
 
     /** API: جلب بيانات الأسنان (يدعم visit_id) */
     public function chartData($id, Request $request)
