@@ -9,11 +9,12 @@
 
   $visitId   = $visitId ?? (request()->integer('visit_id') ?: null);
 
+  // ✅ نوع السن حسب ترتيب الفك (1..16 لكل فك)
   function toothTypeForPos($pos){
-    if(in_array($pos,[1,2,15,16])) return 'incisor';
-    if(in_array($pos,[3,14]))      return 'canine';
-    if(in_array($pos,[4,5,12,13])) return 'premolar';
-    return 'molar';
+    if(in_array($pos, [1,2,9,10]))  return 'incisor';   // قواطع
+    if(in_array($pos, [3,11]))      return 'canine';    // أنياب
+    if(in_array($pos, [4,5,12,13])) return 'premolar';  // ضواحك
+    return 'molar';                                     // أضراس 6,7,8,14,15,16
   }
 @endphp
 
@@ -45,6 +46,15 @@
           needs_treatment:'يحتاج علاج 🔴',
           cancelled:'ملغي ⚪'
         })[s] || 'لا إجراء';
+      },
+
+      // ✅ نوع السن للنص في الـ Tooltip
+      toothTypeLabel(n){
+        const pos = (n<=16) ? n : (n-16);
+        if([1,2,9,10].includes(pos)) return 'قاطع (Incisor)';
+        if([3,11].includes(pos))     return 'ناب (Canine)';
+        if([4,5,12,13].includes(pos))return 'ضاحك (Premolar)';
+        return 'ضرس (Molar)';
       },
 
       async init(){
@@ -103,7 +113,7 @@
 
       moveTip(evt){
         const pad=14;
-        const w=320, h=140;
+        const w=320, h=170;
         let x = evt.clientX + pad;
         let y = evt.clientY + pad;
 
@@ -193,69 +203,30 @@
   .odo-title{font-weight:700;color:#334155;margin-bottom:10px}
   .odo-sub{margin:0 0 8px 0;font-size:13px;color:#475569;font-weight:700}
 
-  /* ✅ قللنا padding باش ما يعطيش فراغ */
-  .odo-section{
-    position:relative;
-    padding:6px 0;      /* كان 14px 10px */
-    border-radius:12px;
-    overflow:hidden;
-    background:#fff
-  }
+  .odo-section{position:relative;padding:6px 0;border-radius:12px;overflow:hidden;background:#fff}
   .odo-section + .odo-section{margin-top:10px}
 
-  /* ✅✅✅ لصق كامل: gap = 0 */
   .odo-grid{
     display:grid;
     grid-template-columns: repeat(8, 44px) 6px repeat(8, 44px);
-    column-gap:0 !important;
-    row-gap:0 !important;
-    gap:0 !important;
-    justify-content:center;
-    align-items:end;
-    position:relative;
-    z-index:2;
+    column-gap:0 !important; row-gap:0 !important; gap:0 !important;
+    justify-content:center; align-items:end;
+    position:relative; z-index:2;
   }
   .odo-grid.lower{align-items:start}
 
-  .midline-col{
-    grid-column:9;
-    height:82px;
-    border-left:1px dashed #cbd5e1;
-    justify-self:center;
-    align-self:end;
-    margin:0 !important;
-    padding:0 !important;
-  }
+  .midline-col{grid-column:9;height:82px;border-left:1px dashed #cbd5e1;justify-self:center;align-self:end;margin:0!important;padding:0!important}
   .odo-grid.lower .midline-col{align-self:start}
 
-  .tooth-cell{
-    width:44px;
-    margin:0 !important;
-    padding:0 !important;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    gap:1px; /* رقم السن فقط */
-  }
-  .tooth-num{
-    font-size:11px;
-    line-height:11px;
-    margin:0 !important;
-    padding:0 !important;
-    color:#64748b
-  }
-  .tooth-svg{
-    width:44px;
-    height:82px;
-    display:block;
-    margin:0 !important;
-    padding:0 !important;
-  }
+  .tooth-cell{width:44px;margin:0!important;padding:0!important;display:flex;flex-direction:column;align-items:center;gap:1px}
+  .tooth-num{font-size:11px;line-height:11px;margin:0!important;padding:0!important;color:#64748b}
+  .tooth-svg{width:44px;height:82px;display:block;margin:0!important;padding:0!important}
 
   .tooth{cursor:pointer}
   .tooth-outline{fill:#fff;stroke:#cbd5e1;stroke-width:1.8;vector-effect:non-scaling-stroke}
   .tooth-fill{fill:var(--tooth-color,#E5E7EB)}
   .tooth:hover .tooth-fill{filter:drop-shadow(0 3px 10px rgba(0,0,0,.12))}
+  .cusp-line{fill:none;stroke:#94a3b8;stroke-width:2;opacity:.35;vector-effect:non-scaling-stroke}
 
   .surface{fill:transparent;cursor:pointer}
   .surface:hover{fill:rgba(2,6,23,.06)}
@@ -327,30 +298,62 @@
   </div>
 
   <div class="odo-panel">
-    <div class="odo-title">Odontogram + فك (مساوي + تلوين صحيح)</div>
+    <div class="odo-title">Odontogram + فك (أشكال مختلفة لكل نوع + علوي/سفلي)</div>
 
-    {{-- SVG symbols --}}
+    {{-- ===== SVG symbols (Upper/Lower per type) ===== --}}
     <svg width="0" height="0" style="position:absolute">
       <defs>
-        <symbol id="sym-incisor" viewBox="0 0 60 92">
-          <path class="tooth-outline" d="M30 4 C20 4 14 10 14 20 C14 32 19 40 19 54 C19 70 23 88 28 88 C30 88 29 72 30 64 C31 72 30 88 32 88 C37 88 41 70 41 54 C41 40 46 32 46 20 C46 10 40 4 30 4 Z"/>
-          <path class="tooth-fill" d="M30 7 C22 7 17 12 17 20 C17 31 21 39 21 53 C21 68 24 85 28 85 C29 85 29 72 30 63 C31 72 31 85 32 85 C36 85 39 68 39 53 C39 39 43 31 43 20 C43 12 38 7 30 7 Z"/>
+
+        <!-- ===== UPPER ===== -->
+        <symbol id="sym-upper-incisor" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 6 C22 6 17 11 17 20 C17 30 21 39 21 52 C21 74 24 88 28 88 C30 88 29 73 30 64 C31 73 30 88 32 88 C36 88 39 74 39 52 C39 39 43 30 43 20 C43 11 38 6 30 6 Z"/>
+          <path class="tooth-fill"    d="M30 9 C24 9 20 13 20 20 C20 29 23 38 23 51 C23 72 25 85 28 85 C29 85 29 72 30 63 C31 72 31 85 32 85 C35 85 37 72 37 51 C37 38 40 29 40 20 C40 13 36 9 30 9 Z"/>
+          <path class="cusp-line" d="M22 18 Q30 13 38 18" />
         </symbol>
 
-        <symbol id="sym-canine" viewBox="0 0 60 92">
-          <path class="tooth-outline" d="M30 4 C21 4 14 10 14 21 C14 33 20 41 20 52 C20 70 24 88 30 88 C36 88 40 70 40 52 C40 41 46 33 46 21 C46 10 39 4 30 4 Z"/>
-          <path class="tooth-fill" d="M30 7 C23 7 17 12 17 21 C17 32 22 40 22 51 C22 68 25 85 30 85 C35 85 38 68 38 51 C38 40 43 32 43 21 C43 12 37 7 30 7 Z"/>
+        <symbol id="sym-upper-canine" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 6 C22 6 17 11 17 20 C17 32 22 39 22 50 C22 75 25 88 30 88 C35 88 38 75 38 50 C38 39 43 32 43 20 C43 11 38 6 30 6 Z"/>
+          <path class="tooth-fill"    d="M30 9 C24 9 20 13 20 20 C20 31 25 38 25 49 C25 73 27 85 30 85 C33 85 35 73 35 49 C35 38 40 31 40 20 C40 13 36 9 30 9 Z"/>
+          <path class="cusp-line" d="M24 20 L30 12 L36 20" />
         </symbol>
 
-        <symbol id="sym-premolar" viewBox="0 0 60 92">
-          <path class="tooth-outline" d="M30 4 C19 4 12 11 12 22 C12 36 18 46 18 56 C18 74 22 88 28 88 C30 88 29 74 30 66 C31 74 30 88 32 88 C38 88 42 74 42 56 C42 46 48 36 48 22 C48 11 41 4 30 4 Z"/>
-          <path class="tooth-fill" d="M30 7 C21 7 15 13 15 22 C15 35 20 44 20 55 C20 72 23 85 28 85 C29 85 29 74 30 65 C31 74 31 85 32 85 C37 85 40 72 40 55 C40 44 45 35 45 22 C45 13 39 7 30 7 Z"/>
+        <symbol id="sym-upper-premolar" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 6 C19 6 13 13 13 23 C13 37 19 46 19 56 C19 77 23 88 28 88 C30 88 29 74 30 66 C31 74 30 88 32 88 C37 88 41 77 41 56 C41 46 47 37 47 23 C47 13 41 6 30 6 Z"/>
+          <path class="tooth-fill"    d="M30 9 C21 9 16 15 16 23 C16 36 21 45 21 55 C21 75 24 85 28 85 C29 85 29 73 30 65 C31 73 31 85 32 85 C36 85 39 75 39 55 C39 45 44 36 44 23 C44 15 39 9 30 9 Z"/>
+          <path class="cusp-line" d="M20 23 Q25 14 30 23 Q35 14 40 23" />
         </symbol>
 
-        <symbol id="sym-molar" viewBox="0 0 60 92">
-          <path class="tooth-outline" d="M30 4 C17 4 9 12 9 24 C9 40 16 50 16 60 C16 76 20 88 26 88 C29 88 28 74 30 67 C32 74 31 88 34 88 C40 88 44 76 44 60 C44 50 51 40 51 24 C51 12 43 4 30 4 Z"/>
-          <path class="tooth-fill" d="M30 7 C19 7 12 14 12 24 C12 39 18 49 18 59 C18 74 22 85 26 85 C28 85 28 73 30 66 C32 73 32 85 34 85 C38 85 42 74 42 59 C42 49 48 39 48 24 C48 14 41 7 30 7 Z"/>
+        <symbol id="sym-upper-molar" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 6 C16 6 10 14 10 25 C10 41 17 50 17 60 C17 78 21 88 26 88 C29 88 28 75 30 68 C32 75 31 88 34 88 C39 88 43 78 43 60 C43 50 50 41 50 25 C50 14 44 6 30 6 Z"/>
+          <path class="tooth-fill"    d="M30 9 C19 9 13 16 13 25 C13 40 20 49 20 59 C20 76 23 85 26 85 C28 85 28 74 30 67 C32 74 32 85 34 85 C37 85 40 76 40 59 C40 49 47 40 47 25 C47 16 41 9 30 9 Z"/>
+          <path class="cusp-line" d="M14 25 Q20 15 26 25 Q30 19 34 25 Q40 15 46 25" />
         </symbol>
+
+        <!-- ===== LOWER ===== -->
+        <symbol id="sym-lower-incisor" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 8 C24 8 20 12 20 18 C20 28 23 36 23 48 C23 78 26 90 30 90 C34 90 37 78 37 48 C37 36 40 28 40 18 C40 12 36 8 30 8 Z"/>
+          <path class="tooth-fill"    d="M30 11 C26 11 23 13 23 18 C23 27 26 35 26 47 C26 76 28 87 30 87 C32 87 34 76 34 47 C34 35 37 27 37 18 C37 13 34 11 30 11 Z"/>
+          <path class="cusp-line" d="M24 18 Q30 14 36 18" />
+        </symbol>
+
+        <symbol id="sym-lower-canine" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 8 C23 8 19 12 19 19 C19 31 24 37 24 48 C24 80 27 90 30 90 C33 90 36 80 36 48 C36 37 41 31 41 19 C41 12 37 8 30 8 Z"/>
+          <path class="tooth-fill"    d="M30 11 C25 11 22 14 22 19 C22 30 27 36 27 47 C27 78 28 87 30 87 C32 87 33 78 33 47 C33 36 38 30 38 19 C38 14 35 11 30 11 Z"/>
+          <path class="cusp-line" d="M25 20 L30 13 L35 20" />
+        </symbol>
+
+        <symbol id="sym-lower-premolar" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 8 C20 8 14 14 14 23 C14 37 20 44 20 54 C20 80 24 90 30 90 C36 90 40 80 40 54 C40 44 46 37 46 23 C46 14 40 8 30 8 Z"/>
+          <path class="tooth-fill"    d="M30 11 C22 11 17 16 17 23 C17 36 23 43 23 53 C23 78 26 87 30 87 C34 87 37 78 37 53 C37 43 43 36 43 23 C43 16 38 11 30 11 Z"/>
+          <path class="cusp-line" d="M20 24 Q25 15 30 24 Q35 15 40 24" />
+        </symbol>
+
+        <symbol id="sym-lower-molar" viewBox="0 0 60 92">
+          <path class="tooth-outline" d="M30 8 C17 8 11 16 11 27 C11 42 18 49 18 60 C18 82 22 90 26 90 C28 90 28 78 30 70 C32 78 32 90 34 90 C38 90 42 82 42 60 C42 49 49 42 49 27 C49 16 43 8 30 8 Z"/>
+          <path class="tooth-fill"    d="M30 11 C20 11 14 17 14 27 C14 41 21 48 21 59 C21 80 24 87 26 87 C28 87 28 77 30 69 C32 77 32 87 34 87 C36 87 39 80 39 59 C39 48 46 41 46 27 C46 17 40 11 30 11 Z"/>
+          <path class="cusp-line" d="M14 27 Q20 16 26 27 Q30 21 34 27 Q40 16 46 27" />
+        </symbol>
+
       </defs>
     </svg>
 
@@ -375,7 +378,7 @@
         @for($n=1; $n<=16; $n++)
           @php
             $type = toothTypeForPos($n);
-            $sym  = "#sym-$type";
+            $sym  = "#sym-upper-$type";
             $col  = ($n<=8) ? $n : ($n+1);
           @endphp
 
@@ -420,9 +423,9 @@
 
         @for($n=17; $n<=32; $n++)
           @php
-            $idx  = $n-16;
+            $idx  = $n-16;                 // 1..16 داخل الفك
             $type = toothTypeForPos($idx);
-            $sym  = "#sym-$type";
+            $sym  = "#sym-lower-$type";
             $col  = ($idx<=8) ? $idx : ($idx+1);
           @endphp
 
@@ -453,7 +456,13 @@
   {{-- Tooltip --}}
   <template x-if="tip.show">
     <div class="tooth-tip" :style="`left:${tip.x}px; top:${tip.y}px`">
-      <div style="margin-bottom:6px"><b>السن #<span x-text="tip.tooth"></span></b></div>
+      <div style="margin-bottom:6px">
+        <b>السن #<span x-text="tip.tooth"></span></b>
+        <div style="margin-top:4px">
+          <small><b>النوع:</b> <span x-text="toothTypeLabel(tip.tooth)"></span></small>
+        </div>
+      </div>
+
       <template x-if="tip.last">
         <div>
           <div style="margin-bottom:6px">
