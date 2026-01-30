@@ -567,27 +567,45 @@
         <div class="cardx-h">
           <b style="color:#0f172a">📌 تعليمات سريعة</b>
         </div>
-        <div class="cardx-b">
-          <div class="hint">
-            <b>كيف نستخدم المخطط؟</b>
-            <ul>
-              <li>مرّري الماوس: Tooltip (آخر خدمة + الحالة + النوع).</li>
-              <li>اضغطي على السن: يفتح المودال + التاريخ.</li>
-              <li>اضغطي على سطح: يختار السطح تلقائي.</li>
-              <li>اختاري الخدمة والحالة ثم حفظ.</li>
-            </ul>
-          </div>
-          <div class="hint mt-2">
-            <b>اختصارات السطوح</b>
-            <ul>
-              <li><b>O</b>: Occlusal</li>
-              <li><b>M</b>: Mesial</li>
-              <li><b>D</b>: Distal</li>
-              <li><b>B</b>: Buccal</li>
-              <li><b>L</b>: Lingual</li>
-            </ul>
-          </div>
-        </div>
+      <div class="cardx-b">
+  <div class="d-flex gap-3 align-items-start flex-wrap">
+
+    {{-- ✅ الصورة على اليسار --}}
+    <div style="flex:0 0 140px;">
+      <img
+        src="{{ asset('assets/images/jaw-chart.jpg') }}"
+        alt="Dental chart"
+        style="width:100%; max-width:100%; border-radius:12px; border:1px solid #e2e8f0;"
+      >
+    </div>
+
+    {{-- ✅ التعليمات على اليمين --}}
+    <div style="flex:1; min-width:220px;">
+      <div class="hint">
+        <b>كيف نستخدم المخطط؟</b>
+        <ul>
+          <li>مرّري الماوس: Tooltip (آخر خدمة + الحالة + النوع).</li>
+          <li>اضغطي على السن: يفتح المودال + التاريخ.</li>
+          <li>اضغطي على سطح: يختار السطح تلقائي.</li>
+          <li>اختاري الخدمة والحالة ثم حفظ.</li>
+        </ul>
+      </div>
+
+      <div class="hint mt-2">
+        <b>اختصارات السطوح</b>
+        <ul>
+          <li><b>O</b>: Occlusal</li>
+          <li><b>M</b>: Mesial</li>
+          <li><b>D</b>: Distal</li>
+          <li><b>B</b>: Buccal</li>
+          <li><b>L</b>: Lingual</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+</div>
+
         
       </div>
     </div>
