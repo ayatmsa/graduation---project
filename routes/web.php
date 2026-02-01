@@ -36,7 +36,7 @@ Route::post('/contact', [ContactController::class, 'store'])->name('public.conta
 
 
 
-Route::middleware('auth')->group(callback: function () {
+Route::middleware('auth')->group( function () {
     Route::get('/home', [DashboradController::class, 'index'])->name('home');
 Route::get('/analytics', [DashboradController::class, 'analytics'])
     ->name('analytics');

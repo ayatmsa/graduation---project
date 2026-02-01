@@ -378,14 +378,19 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <script>
 (function(){
-    const params = new URLSearchParams({
-        from: @json($from),
-        to: @json($to),
-        doctor_id: @json($doctorId),
-        service_id: @json($serviceId),
-    });
+    // ✅ Build params safely (avoid "null")
+    const params = new URLSearchParams();
+    params.set('from', @json($from));
+    params.set('to', @json($to));
+
+    const doctorId  = @json($doctorId);
+    const serviceId = @json($serviceId);
+
+    if (doctorId)  params.set('doctor_id', doctorId);
+    if (serviceId) params.set('service_id', serviceId);
 
     const url = `{{ route('analytics') }}?` + params.toString();
 
@@ -404,6 +409,21 @@
         showLoading('loadingStatus', true);
 
         const res = await fetch(url, { headers: { 'Accept': 'application/json' }});
+
+        // ✅ Debug: status + content-type checks
+        if (!res.ok) {
+            const t = await res.text();
+            console.error('Analytics failed:', res.status, t);
+            throw new Error('Analytics request failed');
+        }
+
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+            const t = await res.text();
+            console.error('Expected JSON, got:', ct, t);
+            throw new Error('Non-JSON response');
+        }
+
         const data = await res.json();
 
         if(dailyChart) dailyChart.destroy();
@@ -411,13 +431,23 @@
         if(doctorsChart) doctorsChart.destroy();
         if(statusChart) statusChart.destroy();
 
-        dailyChart = new Chart(document.getElementById('dailyChart'), {
+        const dailyEl   = document.getElementById('dailyChart');
+        const servEl    = document.getElementById('servicesChart');
+        const docEl     = document.getElementById('doctorsChart');
+        const statusEl  = document.getElementById('statusChart');
+
+        if(!dailyEl || !servEl || !docEl || !statusEl){
+            console.error('Canvas not found!', {dailyEl, servEl, docEl, statusEl});
+            throw new Error('Canvas missing in DOM');
+        }
+
+        dailyChart = new Chart(dailyEl, {
             type: 'line',
             data: {
-                labels: data.daily.labels || [],
+                labels: (data.daily && data.daily.labels) ? data.daily.labels : [],
                 datasets: [{
                     label: 'عدد المواعيد',
-                    data: data.daily.data || [],
+                    data: (data.daily && data.daily.data) ? data.daily.data : [],
                     tension: 0.35,
                     fill: false
                 }]
@@ -426,39 +456,39 @@
         });
         showLoading('loadingDaily', false);
 
-        servicesChart = new Chart(document.getElementById('servicesChart'), {
+        servicesChart = new Chart(servEl, {
             type: 'bar',
             data: {
-                labels: data.top_services.labels || [],
+                labels: (data.top_services && data.top_services.labels) ? data.top_services.labels : [],
                 datasets: [{
                     label: 'عدد المواعيد',
-                    data: data.top_services.data || [],
+                    data: (data.top_services && data.top_services.data) ? data.top_services.data : [],
                 }]
             },
             options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true } } }
         });
         showLoading('loadingServices', false);
 
-        doctorsChart = new Chart(document.getElementById('doctorsChart'), {
+        doctorsChart = new Chart(docEl, {
             type: 'bar',
             data: {
-                labels: data.doctor_activity.labels || [],
+                labels: (data.doctor_activity && data.doctor_activity.labels) ? data.doctor_activity.labels : [],
                 datasets: [{
                     label: 'عدد المواعيد',
-                    data: data.doctor_activity.data || [],
+                    data: (data.doctor_activity && data.doctor_activity.data) ? data.doctor_activity.data : [],
                 }]
             },
             options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true } } }
         });
         showLoading('loadingDoctors', false);
 
-        statusChart = new Chart(document.getElementById('statusChart'), {
+        statusChart = new Chart(statusEl, {
             type: 'doughnut',
             data: {
-                labels: data.status.labels || [],
+                labels: (data.status && data.status.labels) ? data.status.labels : [],
                 datasets: [{
                     label: 'الحالات',
-                    data: data.status.data || [],
+                    data: (data.status && data.status.data) ? data.status.data : [],
                 }]
             },
             options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' } } }

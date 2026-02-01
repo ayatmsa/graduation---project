@@ -7,7 +7,7 @@ use App\Models\Appointment;
 use App\Models\Patient;
 use App\Models\Doctor;
 use App\Models\Service;
-use App\Models\ContactMessage; // ✅ NEW
+use App\Models\ContactMessage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +23,13 @@ class DashboradController extends Controller
 
             $from = $request->get('from') ?: now()->startOfMonth()->toDateString();
             $to   = $request->get('to')   ?: now()->toDateString();
+
+            // ✅ sanitize filters (treat "null" and "" as null)
             $doctorId  = $request->get('doctor_id');
             $serviceId = $request->get('service_id');
+
+            $doctorId  = ($doctorId === 'null' || $doctorId === '') ? null : $doctorId;
+            $serviceId = ($serviceId === 'null' || $serviceId === '') ? null : $serviceId;
 
             $fromDT = Carbon::parse($from)->startOfDay();
             $toDT   = Carbon::parse($to)->endOfDay();
@@ -65,18 +70,15 @@ class DashboradController extends Controller
                 ->with('doctor')
                 ->first();
 
-            // قوائم الفلاتر
             $doctors  = Doctor::where('active', 1)->orderBy('full_name')->get();
             $services = Service::where('active', 1)->orderBy('name')->get();
 
-            // مواعيد اليوم (اختياري مفيد للداشبورد)
             $todayAppointments = Appointment::with(['doctor','patient','service'])
                 ->whereBetween('scheduled_at', [now()->startOfDay(), now()->endOfDay()])
                 ->orderBy('scheduled_at')
                 ->limit(8)
                 ->get();
 
-            // ✅ NEW: Badges counts (Today / No-show Today / New Support Messages)
             $todayStart = now()->startOfDay();
             $todayEnd   = now()->endOfDay();
 
@@ -101,8 +103,6 @@ class DashboradController extends Controller
                 'topService','topDoctor',
                 'doctors','services',
                 'todayAppointments',
-
-                // ✅ NEW
                 'todayCount','noShowTodayCount','newMessagesCount'
             ));
 
@@ -117,8 +117,13 @@ class DashboradController extends Controller
     {
         $from = $request->get('from') ?: now()->startOfMonth()->toDateString();
         $to   = $request->get('to')   ?: now()->toDateString();
+
+        // ✅ sanitize filters here too
         $doctorId  = $request->get('doctor_id');
         $serviceId = $request->get('service_id');
+
+        $doctorId  = ($doctorId === 'null' || $doctorId === '') ? null : $doctorId;
+        $serviceId = ($serviceId === 'null' || $serviceId === '') ? null : $serviceId;
 
         $fromDT = Carbon::parse($from)->startOfDay();
         $toDT   = Carbon::parse($to)->endOfDay();
@@ -128,39 +133,34 @@ class DashboradController extends Controller
             ->when($doctorId, fn($q) => $q->where('doctor_id', $doctorId))
             ->when($serviceId, fn($q) => $q->where('service_id', $serviceId));
 
-        // Daily
         $daily = (clone $base)
             ->select(DB::raw('DATE(scheduled_at) as d'), DB::raw('COUNT(*) as total'))
             ->groupBy(DB::raw('DATE(scheduled_at)'))
             ->orderBy('d')
             ->get();
 
-        // Top services
         $topServices = (clone $base)
             ->whereNotNull('service_id')
             ->join('services', 'appointments.service_id', '=', 'services.id')
-            ->select('services.name', DB::raw('COUNT(*) as total'))
+            ->select('services.name as name', DB::raw('COUNT(*) as total'))
             ->groupBy('services.name')
             ->orderByDesc('total')
             ->limit(8)
             ->get();
 
-        // Doctor activity
         $doctorActivity = (clone $base)
             ->join('doctors', 'appointments.doctor_id', '=', 'doctors.id')
-            ->select('doctors.full_name', DB::raw('COUNT(*) as total'))
+            ->select('doctors.full_name as full_name', DB::raw('COUNT(*) as total'))
             ->groupBy('doctors.full_name')
             ->orderByDesc('total')
             ->limit(8)
             ->get();
 
-        // Status donut
         $statusCounts = (clone $base)
             ->select('status', DB::raw('COUNT(*) as total'))
             ->groupBy('status')
             ->get();
 
-        // Labels Arabic
         $statusMap = [
             'scheduled'  => 'محجوز',
             'cancelled'  => 'ملغى',
