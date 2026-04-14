@@ -69,7 +69,7 @@
                       @if($appointment->status === 'scheduled')
                         <form action="{{ route('appointments.quickStatus', encrypt($appointment->id)) }}" method="POST" class="d-inline quick-complete-form">
                           @csrf <input type="hidden" name="status" value="completed">
-                          <button type="button" class="btn btn-success btn-sm action-btn quick-complete-btn">كمّلي</button>
+                          <button type="button" class="btn btn-success btn-sm action-btn quick-complete-btn">أُنجز</button>
                         </form>
 
                         <form action="{{ route('appointments.quickStatus', encrypt($appointment->id)) }}" method="POST" class="d-inline quick-noshow-form">
